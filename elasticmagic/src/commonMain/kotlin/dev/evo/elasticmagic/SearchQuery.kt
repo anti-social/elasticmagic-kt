@@ -6,7 +6,7 @@ import dev.evo.elasticmagic.doc.BoundRuntimeField
 import dev.evo.elasticmagic.doc.DynDocSource
 import dev.evo.elasticmagic.ext.elasticsearch.Knn
 import dev.evo.elasticmagic.query.FieldFormat
-import dev.evo.elasticmagic.query.FieldOperations
+import dev.evo.elasticmagic.query.FieldRef
 import dev.evo.elasticmagic.query.NodeHandle
 import dev.evo.elasticmagic.query.QueryExpression
 import dev.evo.elasticmagic.query.QueryExpressionNode
@@ -416,7 +416,7 @@ abstract class BaseSearchQuery<S : BaseDocSource, T : BaseSearchQuery<S, T>>(
      *
      * @see <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-fields.html#source-filtering>
      */
-    fun source(vararg includes: FieldOperations<*>): T = source(includes.asList())
+    fun source(vararg includes: FieldRef): T = source(includes.asList())
 
     /**
      * Adds [includes] and [excludes] field lists to the document source fields filtering.
@@ -428,8 +428,8 @@ abstract class BaseSearchQuery<S : BaseDocSource, T : BaseSearchQuery<S, T>>(
      * @see <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-fields.html#source-filtering>
      */
     fun source(
-        includes: List<FieldOperations<*>> = emptyList(),
-        excludes: List<FieldOperations<*>> = emptyList(),
+        includes: List<FieldRef> = emptyList(),
+        excludes: List<FieldRef> = emptyList(),
     ): T = self {
         val source = source
         if (source !is Source.Filter) {
