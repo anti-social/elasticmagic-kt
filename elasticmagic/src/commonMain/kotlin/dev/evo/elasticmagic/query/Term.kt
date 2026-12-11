@@ -89,7 +89,7 @@ data class Ids(
  * @see <https://www.elastic.co/guide/en/elasticsearch/reference/7.15/query-dsl-exists-query.html>
  */
 data class Exists(
-    val field: FieldOperations<*>,
+    val field: FieldRef,
     val boost: Float? = null,
 ) : QueryExpression {
     override val name = "exists"
@@ -98,7 +98,7 @@ data class Exists(
 
     override fun visit(
         ctx: Serializer.ObjectCtx,
-        compiler: BaseSearchQueryCompiler
+        compiler: BaseSearchQueryCompiler,
     ) {
         ctx.field("field", field.getQualifiedFieldName())
         ctx.fieldIfNotNull("boost", boost)

@@ -5,7 +5,7 @@ import dev.evo.elasticmagic.compile.BaseSearchQueryCompiler
 import dev.evo.elasticmagic.serde.Serializer
 
 data class Nested(
-    val path: FieldOperations<Nothing>,
+    val path: FieldRef,
     val query: QueryExpression,
     val scoreMode: ScoreMode? = null,
     val ignoreUnmapped: Boolean? = null,

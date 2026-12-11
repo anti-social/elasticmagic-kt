@@ -7,16 +7,16 @@ sealed class Source : ObjExpression {
     val name = "_source"
 
     data class Filter(
-        val includes: List<FieldOperations<*>>,
-        val excludes: List<FieldOperations<*>>,
+        val includes: List<FieldRef>,
+        val excludes: List<FieldRef>,
     ) : Source() {
         companion object {
-            fun includes(includes: List<FieldOperations<*>>) = Filter(
+            fun includes(includes: List<FieldRef>) = Filter(
                 includes = includes,
                 excludes = emptyList(),
             )
 
-            fun excludes(excludes: List<FieldOperations<*>>) = Filter(
+            fun excludes(excludes: List<FieldRef>) = Filter(
                 includes = emptyList(),
                 excludes = excludes,
             )
