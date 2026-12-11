@@ -6,6 +6,15 @@ import dev.evo.elasticmagic.serde.Serializer
 import dev.evo.elasticmagic.types.FieldType
 
 /**
+ * Basic field operations.
+ */
+interface FieldRef : Named {
+    fun getFieldType(): FieldType<*, *>
+
+    fun exists(boost: Float? = null): QueryExpression = Exists(this, boost = boost)
+}
+
+/**
  * Marker interface for field formatting.
  */
 interface FieldFormat {
@@ -72,8 +81,8 @@ interface StoredField : ToValue<String> {
 /**
  * Holds field operations shortcuts.
  */
-interface FieldOperations<T> : Named, FieldFormat, BoostedField, StoredField, Sort {
-    fun getFieldType(): FieldType<*, T>
+interface FieldOperations<T> : FieldRef, FieldFormat, BoostedField, StoredField, Sort {
+    override fun getFieldType(): FieldType<*, T>
 
     fun serializeTerm(v: T & Any): Any {
         return getFieldType().serializeTerm(v)
