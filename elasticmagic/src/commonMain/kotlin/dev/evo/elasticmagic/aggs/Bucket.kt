@@ -3,7 +3,7 @@ package dev.evo.elasticmagic.aggs
 import dev.evo.elasticmagic.AggAwareResult
 import dev.evo.elasticmagic.compile.BaseSearchQueryCompiler
 import dev.evo.elasticmagic.doc.BaseDocSource
-import dev.evo.elasticmagic.query.FieldOperations
+import dev.evo.elasticmagic.query.FieldRef
 import dev.evo.elasticmagic.query.ObjExpression
 import dev.evo.elasticmagic.query.QueryExpression
 import dev.evo.elasticmagic.query.Sort
@@ -163,7 +163,7 @@ data class FiltersBucket(
 ) : KeyedBucket<String>()
 
 data class NestedAgg(
-    val path: FieldOperations<Nothing>,
+    val path: FieldRef,
     override val aggs: Map<String, Aggregation<*>>,
 ) : SingleBucketAggregation() {
     override val name = "nested"

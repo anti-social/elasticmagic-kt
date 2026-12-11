@@ -99,4 +99,29 @@ class FieldOperationsTests : BaseExpressionTest() {
             )
         )
     }
+
+    @Test
+    fun exists() {
+        MovieDoc.genre.exists().compile() shouldContainExactly mapOf(
+            "exists" to mapOf(
+                "field" to "genre"
+            )
+        )
+    }
+
+    @Test
+    fun exists_subDocument() {
+        MovieDoc.stars.exists().compile() shouldContainExactly mapOf(
+            "exists" to mapOf(
+                "field" to "stars"
+            )
+        )
+
+        MovieDoc.stars.exists(boost = 1.5F).compile() shouldContainExactly mapOf(
+            "exists" to mapOf(
+                "field" to "stars",
+                "boost" to 1.5F
+            )
+        )
+    }
 }
