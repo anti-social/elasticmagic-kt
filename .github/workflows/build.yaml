@@ -52,6 +52,11 @@ jobs:
         set -eux
         ./gradlew compileKotlinJvm compileKotlinLinuxX64 -p samples $GRADLE_ARGS
 
+    - name: Check failed compilations
+      run: |
+        set -eux
+        ./failedCompilations/check.sh $GRADLE_ARGS
+
     - name: Upload build artifact
       uses: ./.github/upload-artifact
 
