@@ -134,7 +134,7 @@ sealed interface Sort {
     }
 
     data class Nested(
-        val path: FieldOperations<Nothing>,
+        val path: FieldRef,
         val filter: QueryExpression? = null,
         val maxChildren: Int? = null,
         val nested: Nested? = null,

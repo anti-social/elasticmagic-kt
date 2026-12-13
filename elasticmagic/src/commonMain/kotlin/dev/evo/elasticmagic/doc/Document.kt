@@ -2,6 +2,7 @@ package dev.evo.elasticmagic.doc
 
 import dev.evo.elasticmagic.Params
 import dev.evo.elasticmagic.ToValue
+import dev.evo.elasticmagic.query.FieldRef
 import dev.evo.elasticmagic.query.FieldOperations
 import dev.evo.elasticmagic.query.Named
 import dev.evo.elasticmagic.query.Script
@@ -610,7 +611,7 @@ typealias DocSourceField = BoundField<BaseDocSource, Nothing>
 abstract class SubDocument(
     private val field: DocSourceField,
     dynamic: Dynamic? = null,
-) : BaseDocument(), FieldOperations<Nothing> {
+) : BaseDocument(), FieldRef {
     val options: MappingOptions = MappingOptions(
         dynamic = dynamic,
     )
