@@ -96,6 +96,8 @@ interface QueryExpression : NamedExpression {
 
     /**
      * Returns a copy of the query with the given [queryName].
+     *
+     * If the query has custom `params` with `_name`, that value takes precedence.
      */
     fun named(queryName: String): QueryExpression
 
