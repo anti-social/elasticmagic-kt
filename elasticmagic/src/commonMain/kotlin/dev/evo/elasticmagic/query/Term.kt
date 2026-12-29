@@ -219,6 +219,55 @@ data class Regexp(
     }
 }
 
+/**
+ * Returns documents that contain terms similar to @param[value] in a @param[field].
+ * Similarity is measured by an edit distance.
+ *
+ * The [value] is not analyzed, so for text fields it is compared with the indexed terms as is.
+ *
+ * @param rewrite a method used to rewrite the query, see [Rewrite].
+ * @param fuzziness a maximum edit distance, see [Fuzziness]. By default, it depends on a length of the value.
+ * @param maxExpansions a maximum number of terms the query can match.
+ * @param prefixLength a number of leading characters that must match exactly.
+ * @param transpositions whether a swap of two adjacent characters is a single edit.
+ *   Enabled by default except for Elasticsearch 6.x.
+ *
+ * @see <https://www.elastic.co/guide/en/elasticsearch/reference/7.15/query-dsl-fuzzy-query.html>
+ */
+data class Fuzzy(
+    val field: FieldOperations<String>,
+    val value: String,
+    val boost: Float? = null,
+    val rewrite: Rewrite? = null,
+    val fuzziness: Fuzziness? = null,
+    val maxExpansions: Int? = null,
+    val prefixLength: Int? = null,
+    val transpositions: Boolean? = null,
+    override val queryName: String? = null,
+) : QueryExpression {
+    override val name = "fuzzy"
+
+    override fun named(queryName: String) = copy(queryName = queryName)
+
+    override fun clone() = copy()
+
+    override fun visit(
+        ctx: Serializer.ObjectCtx,
+        compiler: BaseSearchQueryCompiler
+    ) {
+        val params = Params(
+            "boost" to boost,
+            "rewrite" to rewrite,
+            "fuzziness" to fuzziness,
+            "max_expansions" to maxExpansions,
+            "prefix_length" to prefixLength,
+            "transpositions" to transpositions,
+            "_name" to queryName,
+        )
+        visitMultiTerm(ctx, compiler, field, value, params)
+    }
+}
+
 private fun visitMultiTerm(
     ctx: Serializer.ObjectCtx,
     compiler: BaseSearchQueryCompiler,

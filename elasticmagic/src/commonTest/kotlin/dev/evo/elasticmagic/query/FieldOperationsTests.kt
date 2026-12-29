@@ -155,6 +155,25 @@ class FieldOperationsTests : BaseExpressionTest() {
     }
 
     @Test
+    fun fuzzy() {
+        MovieDoc.genre.fuzzy("horor").compile() shouldContainExactly mapOf(
+            "fuzzy" to mapOf(
+                "genre" to "horor"
+            )
+        )
+
+        MovieDoc.genre.fuzzy("horor", Fuzziness.Distance(1), boost = 1.5F).compile() shouldContainExactly mapOf(
+            "fuzzy" to mapOf(
+                "genre" to mapOf(
+                    "value" to "horor",
+                    "fuzziness" to 1,
+                    "boost" to 1.5F
+                )
+            )
+        )
+    }
+
+    @Test
     fun exists() {
         MovieDoc.genre.exists().compile() shouldContainExactly mapOf(
             "exists" to mapOf(

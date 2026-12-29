@@ -67,6 +67,10 @@ class NamedQueriesTests : BaseExpressionTest() {
             mapOf("regexp" to mapOf("genre" to mapOf("value" to "ho.+", "_name" to "test")))
         )
         checkNamed(
+            Fuzzy(MovieDoc.genre, "horor"),
+            mapOf("fuzzy" to mapOf("genre" to mapOf("value" to "horor", "_name" to "test")))
+        )
+        checkNamed(
             Match(MovieDoc.name, "alien"),
             mapOf("match" to mapOf("name" to mapOf("query" to "alien", "_name" to "test")))
         )

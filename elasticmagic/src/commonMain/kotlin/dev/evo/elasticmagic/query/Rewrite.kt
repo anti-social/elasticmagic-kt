@@ -4,7 +4,7 @@ import dev.evo.elasticmagic.ToValue
 
 /**
  * Represents variants for `rewrite` parameter of multi-term queries such as
- * [Prefix], [Wildcard] and [Regexp].
+ * [Prefix], [Wildcard], [Regexp] and [Fuzzy].
  *
  * @see <https://www.elastic.co/guide/en/elasticsearch/reference/current/query-dsl-multi-term-rewrite.html>
  */
