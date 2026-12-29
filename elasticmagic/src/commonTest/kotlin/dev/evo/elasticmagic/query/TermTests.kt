@@ -163,6 +163,61 @@ class TermTests : BaseExpressionTest() {
     }
 
     @Test
+    fun fuzzy() {
+        Fuzzy(MovieDoc.genre, "horor").compile() shouldContainExactly mapOf(
+            "fuzzy" to mapOf(
+                "genre" to "horor"
+            )
+        )
+
+        Fuzzy(
+            MovieDoc.stars.name,
+            "bruse",
+            boost = 2.0F,
+            rewrite = Rewrite.ConstantScore,
+            fuzziness = Fuzziness.Distance(1),
+            maxExpansions = 10,
+            prefixLength = 2,
+            transpositions = false,
+        ).compile() shouldContainExactly mapOf(
+            "fuzzy" to mapOf(
+                "stars.name" to mapOf(
+                    "value" to "bruse",
+                    "boost" to 2.0F,
+                    "rewrite" to "constant_score",
+                    "fuzziness" to 1,
+                    "max_expansions" to 10,
+                    "prefix_length" to 2,
+                    "transpositions" to false,
+                )
+            )
+        )
+
+        checkClone(Fuzzy(MovieDoc.genre, "horor", boost = 2.0F))
+    }
+
+    @Test
+    fun fuzzy_fuzziness() {
+        val variants = mapOf(
+            Fuzziness.Distance(0) to 0,
+            Fuzziness.Distance(2) to 2,
+            Fuzziness.Auto() to "AUTO",
+            Fuzziness.Auto(3, 6) to "AUTO:3,6",
+            Fuzziness.Auto(4, 8) to "AUTO:4,8",
+        )
+        for ((fuzziness, expected) in variants) {
+            Fuzzy(MovieDoc.genre, "horor", fuzziness = fuzziness).compile() shouldContainExactly mapOf(
+                "fuzzy" to mapOf(
+                    "genre" to mapOf(
+                        "value" to "horor",
+                        "fuzziness" to expected
+                    )
+                )
+            )
+        }
+    }
+
+    @Test
     fun exists() {
         Exists(MovieDoc.description).compile() shouldContainExactly mapOf(
             "exists" to mapOf(

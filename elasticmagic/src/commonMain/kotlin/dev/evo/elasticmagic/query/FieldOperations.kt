@@ -175,6 +175,12 @@ fun FieldOperations<String>.wildcard(value: String, boost: Float? = null): Query
 fun FieldOperations<String>.regexp(value: String, boost: Float? = null): QueryExpression =
     Regexp(this, value, boost = boost)
 
+fun FieldOperations<String>.fuzzy(
+    value: String,
+    fuzziness: Fuzziness? = null,
+    boost: Float? = null,
+): QueryExpression = Fuzzy(this, value, fuzziness = fuzziness, boost = boost)
+
 /**
  * A shortcut to get boosted field.
  */

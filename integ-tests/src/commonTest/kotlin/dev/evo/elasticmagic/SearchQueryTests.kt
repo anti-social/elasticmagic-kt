@@ -25,6 +25,8 @@ import dev.evo.elasticmagic.query.Bool
 import dev.evo.elasticmagic.query.DisMax
 import dev.evo.elasticmagic.query.Exists
 import dev.evo.elasticmagic.query.FunctionScore
+import dev.evo.elasticmagic.query.Fuzziness
+import dev.evo.elasticmagic.query.Fuzzy
 import dev.evo.elasticmagic.query.Ids
 import dev.evo.elasticmagic.query.Match
 import dev.evo.elasticmagic.query.MatchAll
@@ -41,6 +43,7 @@ import dev.evo.elasticmagic.query.StoredField
 import dev.evo.elasticmagic.query.Term
 import dev.evo.elasticmagic.query.Terms
 import dev.evo.elasticmagic.query.Wildcard
+import dev.evo.elasticmagic.query.fuzzy
 import dev.evo.elasticmagic.query.match
 import dev.evo.elasticmagic.query.prefix
 import dev.evo.elasticmagic.query.regexp
@@ -508,6 +511,7 @@ class SearchQueryTests : ElasticsearchTestBase() {
             Prefix(OrderDoc.user.phone, "223"),
             Wildcard(OrderDoc.user.phone, "22?-*"),
             Regexp(OrderDoc.user.phone, "2+3-.*"),
+            Fuzzy(OrderDoc.user.phone, "223-333"),
             Ids(listOf("101")),
             Exists(OrderDoc.comment),
             Range(OrderDoc.user.id, lt = 2),
@@ -656,6 +660,7 @@ class SearchQueryTests : ElasticsearchTestBase() {
                     Prefix(OrderDoc.user.name, "karl", rewrite = rewrite),
                     Wildcard(OrderDoc.user.name, "k?rl*", rewrite = rewrite),
                     Regexp(OrderDoc.user.name, "karl.+", rewrite = rewrite),
+                    Fuzzy(OrderDoc.user.name, "karlsson", rewrite = rewrite),
                 )
                 for (query in queries) {
                     withClue(query.toString()) {
@@ -804,6 +809,8 @@ class SearchQueryTests : ElasticsearchTestBase() {
                 OrderDoc.user.name.wildcard("K*son") to emptyList(),
                 OrderDoc.user.name.regexp("k.+son") to listOf("101"),
                 OrderDoc.user.name.regexp("K.+son") to emptyList(),
+                OrderDoc.user.name.fuzzy("karlsson", Fuzziness.Distance(1)) to listOf("101"),
+                OrderDoc.user.name.fuzzy("Karlsson", Fuzziness.Distance(1)) to emptyList(),
             )
             for ((query, ids) in expectedIds) {
                 withClue(query.toString()) {
@@ -820,6 +827,7 @@ class SearchQueryTests : ElasticsearchTestBase() {
                 OrderDoc.items.productName.prefix("coll"),
                 OrderDoc.items.productName.wildcard("c?ll*"),
                 OrderDoc.items.productName.regexp("col+ar"),
+                OrderDoc.items.productName.fuzzy("colar"),
             )
             for (query in queries) {
                 withClue(query.toString()) {
@@ -827,6 +835,39 @@ class SearchQueryTests : ElasticsearchTestBase() {
                         .filter(Nested(OrderDoc.items, query))
                         .search(index)
                         .hits.map { it.id } shouldBe listOf("105")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun fuzzyQuery() = runTestWithSerdes {
+        withFixtures(OrderDoc, listOf(karlssonsJam, littleBrotherDogStuff)) {
+            val phone = OrderDoc.user.phone
+            // The indexed phones are 223-322 and 123-321
+            val expectedIds = mapOf(
+                phone.fuzzy("223-333") to setOf("101"),
+                // One edit from the first phone and two edits from the second one
+                phone.fuzzy("223-323") to setOf("101", "105"),
+                phone.fuzzy("223-333", Fuzziness.Distance(0)) to emptySet(),
+                phone.fuzzy("223-333", Fuzziness.Distance(1)) to emptySet(),
+                phone.fuzzy("223-333", Fuzziness.Distance(2)) to setOf("101"),
+                phone.fuzzy("223-333", Fuzziness.Auto()) to setOf("101"),
+                phone.fuzzy("223-333", Fuzziness.Auto(3, 10)) to emptySet(),
+                phone.fuzzy("223-323", Fuzziness.Auto(8, 10)) to emptySet(),
+                phone.fuzzy("223-323", Fuzziness.Auto(3, 10)) to setOf("101"),
+                // The first character differs
+                Fuzzy(phone, "323-322", fuzziness = Fuzziness.Distance(1)) to setOf("101"),
+                Fuzzy(phone, "323-322", fuzziness = Fuzziness.Distance(1), prefixLength = 1) to emptySet(),
+                // Two adjacent characters are swapped
+                Fuzzy(phone, "232-322", fuzziness = Fuzziness.Distance(1), transpositions = true) to setOf("101"),
+                Fuzzy(phone, "232-322", fuzziness = Fuzziness.Distance(1), transpositions = false) to emptySet(),
+                // Only the closest term is left
+                Fuzzy(phone, "223-323", maxExpansions = 1) to setOf("101"),
+            )
+            for ((query, ids) in expectedIds) {
+                withClue(query.toString()) {
+                    SearchQuery(query).search(index).hits.map { it.id }.toSet() shouldBe ids
                 }
             }
         }
