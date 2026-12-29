@@ -74,7 +74,8 @@ class MatchTests : BaseExpressionTest() {
                 "description" to mapOf(
                     "query" to "quick brown fox",
                     "slop" to 3,
-                    "boost" to 1.5F,
+                    // Custom params have precedence over the other settings
+                    "boost" to 2,
                     "analyzer" to "text",
                 )
             )

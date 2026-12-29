@@ -122,8 +122,11 @@ data class Knn<D: KnnDataType<T>, T: Number>(
     val rescore: Params? = null,
     val expandNestedDocs: Boolean? = null,
     val params: Params? = null,
+    override val queryName: String? = null,
 ) : QueryExpression {
     override val name = "knn"
+
+    override fun named(queryName: String) = copy(queryName = queryName)
 
     override fun clone() = copy()
 
@@ -152,6 +155,7 @@ data class Knn<D: KnnDataType<T>, T: Number>(
                 }
             }
             fieldIfNotNull("expand_nested_docs", expandNestedDocs)
+            fieldIfNotNull("_name", queryName)
             if (params != null) {
                 compiler.visit(this, params)
             }

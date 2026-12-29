@@ -81,6 +81,7 @@ data class SearchHit<S : BaseDocSource>(
     val source: S? = null,
     val fields: Fields = Fields(emptyMap()),
     val explanation: Explanation? = null,
+    val matchedQueries: MatchedQueries = MatchedQueries(emptyMap()),
 ) : ActionMeta {
     companion object {
         operator fun <S: BaseDocSource> invoke(
@@ -120,8 +121,67 @@ data class SearchHit<S : BaseDocSource>(
                 source = source,
                 fields = fields,
                 explanation = rawHit.objOrNull("_explanation")?.let(Explanation::invoke),
+                matchedQueries = parseMatchedQueries(rawHit),
             )
         }
+
+        private fun parseMatchedQueries(rawHit: Deserializer.ObjectCtx): MatchedQueries {
+            val scores = buildMap<String, Float?> {
+                rawHit.arrayOrNull("matched_queries")?.iterator()?.let { iter ->
+                    while (iter.hasNext()) {
+                        put(iter.string(), null)
+                    }
+                }
+                // It is an object with scores by names when `include_named_queries_score` parameter is set
+                rawHit.objOrNull("matched_queries")?.iterator()?.let { iter ->
+                    while (iter.hasNext()) {
+                        put(iter.key(), iter.float())
+                    }
+                }
+            }
+            return MatchedQueries(scores)
+        }
+    }
+
+    /**
+     * Named queries matched by a search hit.
+     *
+     * @param scores scores of the matched queries by their names. A score is `null` when it is unknown,
+     * that is when a search request was made without `include_named_queries_score` parameter.
+     *
+     * @see [dev.evo.elasticmagic.query.QueryExpression.named]
+     */
+    class MatchedQueries(private val scores: Map<String, Float?>) {
+        /**
+         * Names of the matched queries.
+         */
+        val names: Set<String>
+            get() = scores.keys
+
+        /**
+         * Checks if the search hit matched the query with the given name.
+         */
+        operator fun contains(queryName: String): Boolean {
+            return queryName in scores
+        }
+
+        /**
+         * Returns a score of the query with the given name or `null` if the query was not matched
+         * or scores were not requested with `include_named_queries_score` search parameter.
+         */
+        fun score(queryName: String): Float? {
+            return scores[queryName]
+        }
+
+        override fun equals(other: Any?): Boolean {
+            if (other !is MatchedQueries) return false
+
+            return scores == other.scores
+        }
+
+        override fun hashCode(): Int = scores.hashCode()
+
+        override fun toString(): String = "MatchedQueries($scores)"
     }
 
     class Fields(private val fields: Map<String, List<Any>>) {

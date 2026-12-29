@@ -98,6 +98,13 @@ abstract class ElasticsearchTestBase : TestBase() {
         runTestWithSerdes(apiSerdes, debug = debug, block)
     }
 
+    /**
+     * Returns names of the matched queries by hit ids.
+     */
+    protected fun SearchQueryResult<*>.matchedQueriesById(): Map<String?, Set<String>> {
+        return hits.associate { hit -> hit.id to hit.matchedQueries.names }
+    }
+
     protected data class TestScope(
         val cluster: ElasticsearchCluster,
         val index: ElasticsearchIndex,

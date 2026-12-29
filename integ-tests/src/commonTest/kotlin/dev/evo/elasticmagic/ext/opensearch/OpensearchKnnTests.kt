@@ -66,6 +66,14 @@ class OpensearchKnnTests : ElasticsearchTestBase() {
             hits[0].source.shouldNotBeNull().location shouldBe listOf(5.2F, 3.9F)
             hits[1].source.shouldNotBeNull().location shouldBe listOf(5.2F, 4.4F)
             hits[2].source.shouldNotBeNull().location shouldBe listOf(4.9F, 3.4F)
+
+            SearchQuery(Knn(HotelDoc.location, vector = listOf(5F, 4F), k = 3).named("knn"))
+                .search(index)
+                .matchedQueriesById() shouldBe mapOf(
+                "2" to setOf("knn"),
+                "1" to setOf("knn"),
+                "3" to setOf("knn"),
+            )
         }
     }
 }

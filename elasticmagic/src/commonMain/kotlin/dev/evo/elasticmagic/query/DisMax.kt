@@ -6,8 +6,11 @@ import dev.evo.elasticmagic.serde.Serializer
 data class DisMax(
     val queries: List<QueryExpression>,
     val tieBreaker: Float? = null,
+    override val queryName: String? = null,
 ) : QueryExpression {
     override val name = "dis_max"
+
+    override fun named(queryName: String) = copy(queryName = queryName)
 
     override fun clone() = copy()
 
@@ -24,8 +27,9 @@ data class DisMax(
 
     override fun reduce(): QueryExpression? {
         return when {
+            // Elasticsearch rejects a dis_max query without clauses, so drop it even if it has a name
             queries.isEmpty() -> null
-            queries.size == 1 -> queries[0]
+            queries.size == 1 && queryName == null -> queries[0]
             else -> this
         }
     }
@@ -35,5 +39,6 @@ data class DisMax(
             compiler.visit(this, queries)
         }
         ctx.fieldIfNotNull("tie_breaker", tieBreaker)
+        ctx.fieldIfNotNull("_name", queryName)
     }
 }

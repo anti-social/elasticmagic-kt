@@ -50,8 +50,11 @@ data class Match(
     val analyzer: String? = null,
     val minimumShouldMatch: MinimumShouldMatch? = null,
     val params: Params? = null,
+    override val queryName: String? = null,
 ) : QueryExpression {
     override val name = "match"
+
+    override fun named(queryName: String) = copy(queryName = queryName)
 
     override fun clone() = copy()
 
@@ -60,10 +63,13 @@ data class Match(
         compiler: BaseSearchQueryCompiler
     ) {
         val params = Params(
+            Params(
+                "boost" to boost,
+                "analyzer" to analyzer,
+                "minimum_should_match" to minimumShouldMatch,
+                "_name" to queryName,
+            ),
             params,
-            "boost" to boost,
-            "analyzer" to analyzer,
-            "minimum_should_match" to minimumShouldMatch,
         )
         if (params.isEmpty()) {
             ctx.field(field.getQualifiedFieldName(), query)
@@ -83,8 +89,11 @@ data class MatchPhrase(
     val boost: Float? = null,
     val analyzer: String? = null,
     val params: Params? = null,
+    override val queryName: String? = null,
 ) : QueryExpression {
     override val name = "match_phrase"
+
+    override fun named(queryName: String) = copy(queryName = queryName)
 
     override fun clone() = copy()
 
@@ -93,10 +102,13 @@ data class MatchPhrase(
         compiler: BaseSearchQueryCompiler
     ) {
         val params = Params(
+            Params(
+                "slop" to slop,
+                "boost" to boost,
+                "analyzer" to analyzer,
+                "_name" to queryName,
+            ),
             params,
-            "slop" to slop,
-            "boost" to boost,
-            "analyzer" to analyzer,
         )
         if (params.isEmpty()) {
             ctx.field(field.getQualifiedFieldName(), query)
@@ -115,6 +127,8 @@ abstract class MatchAllQuery : QueryExpression {
 
     override val name = "match_all"
 
+    override fun named(queryName: String) = MatchAll(boost = boost, params = params, queryName = queryName)
+
     override fun clone() = this
 
     override fun visit(
@@ -122,8 +136,11 @@ abstract class MatchAllQuery : QueryExpression {
         compiler: BaseSearchQueryCompiler
     ) {
         val params = Params(
+            Params(
+                "boost" to boost,
+                "_name" to queryName,
+            ),
             params,
-            "boost" to boost,
         )
         if (params.isNotEmpty()) {
             compiler.visit(ctx, params)
@@ -134,6 +151,7 @@ abstract class MatchAllQuery : QueryExpression {
 data class MatchAll(
     override val boost: Float? = null,
     override val params: Params? = null,
+    override val queryName: String? = null,
 ) : MatchAllQuery() {
 
     // For backward compatibility at source code level.
@@ -142,6 +160,7 @@ data class MatchAll(
     companion object : MatchAllQuery() {
         override val boost = null
         override val params = null
+        override val queryName = null
     }
 }
 
@@ -157,6 +176,7 @@ data class MultiMatch(
     val type: Type? = null,
     val boost: Float? = null,
     val params: Params? = null,
+    override val queryName: String? = null,
 ) : QueryExpression {
     override val name = "multi_match"
 
@@ -165,6 +185,8 @@ data class MultiMatch(
 
         override fun toValue() = name.lowercase()
     }
+
+    override fun named(queryName: String) = copy(queryName = queryName)
 
     override fun clone() = copy()
 
@@ -178,6 +200,7 @@ data class MultiMatch(
         }
         ctx.fieldIfNotNull("type", type?.toValue())
         ctx.fieldIfNotNull("boost", boost)
+        ctx.fieldIfNotNull("_name", queryName)
         if (!params.isNullOrEmpty()) {
             compiler.visit(ctx, params)
         }

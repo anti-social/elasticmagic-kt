@@ -9,6 +9,7 @@ data class Nested(
     val query: QueryExpression,
     val scoreMode: ScoreMode? = null,
     val ignoreUnmapped: Boolean? = null,
+    override val queryName: String? = null,
 ) : QueryExpression {
     override val name = "nested"
 
@@ -17,6 +18,8 @@ data class Nested(
 
         override fun toValue() = name.lowercase()
     }
+
+    override fun named(queryName: String) = copy(queryName = queryName)
 
     override fun clone() = copy()
 
@@ -27,5 +30,6 @@ data class Nested(
         }
         ctx.fieldIfNotNull("score_mode", scoreMode?.toValue())
         ctx.fieldIfNotNull("ignore_unmapped", ignoreUnmapped)
+        ctx.fieldIfNotNull("_name", queryName)
     }
 }
