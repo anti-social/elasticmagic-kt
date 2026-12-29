@@ -21,15 +21,27 @@ import dev.evo.elasticmagic.doc.DynDocSource
 import dev.evo.elasticmagic.doc.SubDocument
 import dev.evo.elasticmagic.doc.enum
 import dev.evo.elasticmagic.doc.instant
+import dev.evo.elasticmagic.query.Bool
+import dev.evo.elasticmagic.query.DisMax
+import dev.evo.elasticmagic.query.Exists
+import dev.evo.elasticmagic.query.FunctionScore
 import dev.evo.elasticmagic.query.Ids
+import dev.evo.elasticmagic.query.Match
+import dev.evo.elasticmagic.query.MatchAll
+import dev.evo.elasticmagic.query.MatchPhrase
+import dev.evo.elasticmagic.query.MultiMatch
 import dev.evo.elasticmagic.query.Nested
+import dev.evo.elasticmagic.query.Range
 import dev.evo.elasticmagic.query.Script
 import dev.evo.elasticmagic.query.Sort
 import dev.evo.elasticmagic.query.StoredField
+import dev.evo.elasticmagic.query.Term
+import dev.evo.elasticmagic.query.Terms
 import dev.evo.elasticmagic.query.match
 import dev.evo.elasticmagic.transport.ElasticsearchException
 import dev.evo.elasticmagic.types.KeywordType
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.withClue
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldHaveSize
@@ -307,6 +319,23 @@ class SearchQueryTests : ElasticsearchTestBase() {
     }
 
     @Test
+    fun source_subDocument() = runTestWithSerdes {
+        withFixtures(OrderDoc, listOf(karlssonsJam)) {
+            val searchResult = SearchQuery()
+                .source(includes = listOf(OrderDoc.user), excludes = listOf(OrderDoc.user.phone))
+                .search(index)
+
+            searchResult.totalHits shouldBe 1
+
+            val doc = searchResult.hits[0].source.shouldNotBeNull()
+            doc[OrderDoc.user.id] shouldBe 1
+            doc[OrderDoc.user.name] shouldBe "Karlson"
+            doc[OrderDoc.user.phone].shouldBeNull()
+            doc[OrderDoc.status].shouldBeNull()
+        }
+    }
+
+    @Test
     fun source_disabled() = runTestWithSerdes {
         withFixtures(OrderDoc, listOf(karlssonsJam)) {
             val searchResult = SearchQuery(::OrderDocSource)
@@ -415,6 +444,153 @@ class SearchQueryTests : ElasticsearchTestBase() {
             searchResult.maxScore.shouldNotBeNull() shouldBeGreaterThan 0.0F
 
             checkOrderHits(searchResult.hits, setOf("103", "102"))
+        }
+    }
+
+    @Test
+    fun boolQueryName() = runTestWithSerdes {
+        withFixtures(OrderDoc, listOf(karlssonsJam, karlssonsJustDonuts, littleBrotherDogStuff)) {
+            SearchQuery(
+                Bool.should(
+                    Bool(
+                        filter = listOf(
+                            OrderDoc.user.id.eq(1),
+                            OrderDoc.status.eq(OrderStatus.NEW),
+                        ),
+                        queryName = "karlssons_new",
+                    ),
+                    Bool(
+                        mustNot = listOf(OrderDoc.status.eq(OrderStatus.ACCEPTED)),
+                        queryName = "not_accepted",
+                    ),
+                    OrderDoc.user.id.eq(1),
+                )
+            )
+                .search(index)
+                .matchedQueriesById() shouldBe mapOf(
+                "101" to setOf("karlssons_new", "not_accepted"),
+                "103" to emptySet(),
+                "105" to setOf("not_accepted"),
+            )
+        }
+    }
+
+    @Test
+    fun boolQueryName_singleClause() = runTestWithSerdes {
+        withFixtures(OrderDoc, listOf(karlssonsJam, littleBrotherDogStuff)) {
+            SearchQuery(
+                Bool.should(
+                    Bool(must = listOf(OrderDoc.user.id.eq(1)), queryName = "karlsson"),
+                    Bool(should = listOf(OrderDoc.user.id.eq(2)), queryName = "little_brother"),
+                )
+            )
+                .search(index)
+                .matchedQueriesById() shouldBe mapOf(
+                "101" to setOf("karlsson"),
+                "105" to setOf("little_brother"),
+            )
+        }
+    }
+
+    @Test
+    fun namedQueries() = runTestWithSerdes {
+        val isKarlsson = OrderDoc.user.id.eq(1)
+        val queries = listOf(
+            Term(OrderDoc.user.id, 1),
+            Terms(OrderDoc.user.id, listOf(1, 3)),
+            Ids(listOf("101")),
+            Exists(OrderDoc.comment),
+            Range(OrderDoc.user.id, lt = 2),
+            Match(OrderDoc.user.name, "karlson"),
+            MatchPhrase(OrderDoc.user.name, "karlson"),
+            MultiMatch("karlson", listOf(OrderDoc.user.name, OrderDoc.comment)),
+            Bool.must(isKarlsson),
+            DisMax(listOf(isKarlsson)),
+            FunctionScore(isKarlsson, functions = emptyList()),
+            FunctionScore(isKarlsson, functions = listOf(FunctionScore.Weight(2.0F))),
+            Nested(OrderDoc.items, OrderDoc.items.productName.match("jam")),
+        )
+
+        withFixtures(OrderDoc, listOf(karlssonsJam, littleBrotherDogStuff)) {
+            for (query in queries) {
+                withClue(query.toString()) {
+                    // Match all query ensures that all the documents are found
+                    SearchQuery(Bool.should(query.named("test"), MatchAll))
+                        .search(index)
+                        .matchedQueriesById() shouldBe mapOf(
+                        "101" to setOf("test"),
+                        "105" to emptySet(),
+                    )
+                }
+            }
+
+            SearchQuery(MatchAll.named("test")).search(index).matchedQueriesById() shouldBe mapOf(
+                "101" to setOf("test"),
+                "105" to setOf("test"),
+            )
+        }
+    }
+
+    @Test
+    fun namedQueries_includeScore() = runTestWithSerdes {
+        when (val version = cluster.getVersion()) {
+            is Version.Elasticsearch -> if (version < Version.Elasticsearch(8, 8, 0)) {
+                return@runTestWithSerdes
+            }
+            is Version.Opensearch -> if (version < Version.Opensearch(2, 13, 0)) {
+                return@runTestWithSerdes
+            }
+        }
+
+        withFixtures(OrderDoc, listOf(karlssonsJam, littleBrotherDogStuff)) {
+            val searchResult = SearchQuery(
+                Bool.should(
+                    OrderDoc.user.id.eq(1, boost = 2.0F).named("karlsson"),
+                    MatchAll.named("all"),
+                )
+            )
+                .search(index, Params("include_named_queries_score" to true))
+
+            searchResult.hits.associate { it.id to it.matchedQueries } shouldBe mapOf(
+                "101" to SearchHit.MatchedQueries(mapOf("karlsson" to 2.0F, "all" to 1.0F)),
+                "105" to SearchHit.MatchedQueries(mapOf("all" to 1.0F)),
+            )
+        }
+    }
+
+    @Test
+    fun boolBoost() = runTestWithSerdes {
+        withFixtures(OrderDoc, listOf(karlssonsJam, littleBrotherDogStuff)) {
+            val searchResult = SearchQuery(
+                ::OrderDocSource,
+                Bool(must = listOf(OrderDoc.user.id.eq(1)), boost = 2.0F)
+            )
+                .search(index)
+
+            searchResult.totalHits shouldBe 1
+            searchResult.maxScore shouldBe 2.0F
+
+            checkOrderHits(searchResult.hits, setOf("101"))
+        }
+    }
+
+    @Test
+    fun subDocumentExists() = runTestWithSerdes {
+        val anonymousOrder = DynDocSource {
+            it[OrderDoc.status] = OrderStatus.NEW
+        }
+            .withActionMeta(id = "201")
+
+        withFixtures(OrderDoc, listOf(karlssonsJam, anonymousOrder)) {
+            SearchQuery()
+                .filter(OrderDoc.user.exists())
+                .search(index)
+                .hits.map { it.id } shouldBe listOf("101")
+
+            SearchQuery()
+                .filter(Bool.mustNot(OrderDoc.user.exists()))
+                .search(index)
+                .hits.map { it.id } shouldBe listOf("201")
         }
     }
 

@@ -80,6 +80,7 @@ data class Knn<E: VectorElementType<T>, T: Number>(
     val oversample: Float? = null,
     val boost: Float? = null,
     val params: Params? = null,
+    override val queryName: String? = null,
 ) : QueryExpression {
     companion object {
         operator fun <T: Number> invoke(
@@ -93,6 +94,7 @@ data class Knn<E: VectorElementType<T>, T: Number>(
             oversample: Float? = null,
             boost: Float? = null,
             params: Params? = null,
+            queryName: String? = null,
         ): Knn<VectorElementType<T>, T> {
             return Knn(
                 field = field,
@@ -105,12 +107,15 @@ data class Knn<E: VectorElementType<T>, T: Number>(
                 oversample = oversample,
                 boost = boost,
                 params = params,
+                queryName = queryName,
             )
         }
     }
 
     override val name = "knn"
     
+    override fun named(queryName: String) = copy(queryName = queryName)
+
     override fun clone() = copy()
 
     override fun visit(
@@ -139,6 +144,7 @@ data class Knn<E: VectorElementType<T>, T: Number>(
         }
         ctx.fieldIfNotNull("oversample", oversample)
         ctx.fieldIfNotNull("boost", boost)
+        ctx.fieldIfNotNull("_name", queryName)
         if (params != null) {
             compiler.visit(ctx, params)
         }

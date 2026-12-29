@@ -632,6 +632,32 @@ class SearchQueryCompilerTests : BaseCompilerTest<SearchQueryCompiler>(::SearchQ
     }
 
     @Test
+    fun source_subDocument() = testWithCompiler {
+        class UserDoc(field: BoundField<BaseDocSource, Nothing>) : SubDocument(field) {
+            val phone by keyword()
+        }
+
+        val orderDoc = object : Document() {
+            val user by obj(::UserDoc)
+        }
+
+        compile(
+            SearchQuery().source(orderDoc.user)
+        ).body shouldContainExactly mapOf(
+            "_source" to listOf("user")
+        )
+
+        compile(
+            SearchQuery().source(includes = listOf(orderDoc.user), excludes = listOf(orderDoc.user.phone))
+        ).body shouldContainExactly mapOf(
+            "_source" to mapOf(
+                "includes" to listOf("user"),
+                "excludes" to listOf("user.phone"),
+            )
+        )
+    }
+
+    @Test
     fun source() = testWithCompiler {
         compile(
             SearchQuery().source()

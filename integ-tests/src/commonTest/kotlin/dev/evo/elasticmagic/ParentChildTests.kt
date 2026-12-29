@@ -9,6 +9,7 @@ import dev.evo.elasticmagic.doc.DocSource
 import dev.evo.elasticmagic.doc.DocSourceFactory
 import dev.evo.elasticmagic.doc.Document
 import dev.evo.elasticmagic.doc.MetaFields
+import dev.evo.elasticmagic.query.Bool
 import dev.evo.elasticmagic.query.HasChild
 import dev.evo.elasticmagic.query.HasParent
 import dev.evo.elasticmagic.query.MatchAll
@@ -313,6 +314,19 @@ class ParentChildTests : ElasticsearchTestBase() {
                         )
                     )
                 }
+
+            SearchQuery(
+                Bool.should(
+                    HasParent(QuestionDoc.text.match("What"), "question").named("has_parent"),
+                    HasChild(MatchAll, "answer", minChildren = 3).named("has_child"),
+                )
+            )
+                .search(index)
+                .matchedQueriesById() shouldBe mapOf(
+                "a~1" to setOf("has_parent"),
+                "a~2" to setOf("has_parent"),
+                "q~2" to setOf("has_child"),
+            )
         }
     }
 }

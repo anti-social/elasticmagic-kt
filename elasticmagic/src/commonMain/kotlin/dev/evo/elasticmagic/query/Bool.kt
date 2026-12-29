@@ -10,6 +10,7 @@ data class Bool(
     val mustNot: List<QueryExpression> = emptyList(),
     val minimumShouldMatch: MinimumShouldMatch? = null,
     val boost: Float? = null,
+    override val queryName: String? = null,
 ) : QueryExpression {
     override val name = "bool"
 
@@ -23,6 +24,8 @@ data class Bool(
         fun mustNot(expressions: List<QueryExpression>) = Bool(mustNot = expressions)
         fun mustNot(vararg expressions: QueryExpression) = mustNot(expressions.toList())
     }
+
+    override fun named(queryName: String) = copy(queryName = queryName)
 
     override fun clone() = copy()
 
@@ -54,14 +57,16 @@ data class Bool(
         val should = should.mapNotNull { it.reduce() }
         val must = must.mapNotNull { it.reduce() }
         val mustNot = mustNot.mapNotNull { it.reduce() }
+        // Unwrapping a single clause must not lose the name or the boost
+        val canUnwrap = queryName == null && boost == null
         return when {
-            filter.isEmpty() && should.isEmpty() && must.isEmpty() && mustNot.isEmpty() -> {
+            queryName == null && filter.isEmpty() && should.isEmpty() && must.isEmpty() && mustNot.isEmpty() -> {
                 null
             }
-            filter.isEmpty() && should.size == 1 && must.isEmpty() && mustNot.isEmpty() -> {
+            canUnwrap && filter.isEmpty() && should.size == 1 && must.isEmpty() && mustNot.isEmpty() -> {
                 should[0]
             }
-            filter.isEmpty() && should.isEmpty() && must.size == 1 && mustNot.isEmpty() -> {
+            canUnwrap && filter.isEmpty() && should.isEmpty() && must.size == 1 && mustNot.isEmpty() -> {
                 must[0]
             }
             else -> {
@@ -71,6 +76,8 @@ data class Bool(
                     must = must,
                     mustNot = mustNot,
                     minimumShouldMatch = minimumShouldMatch,
+                    boost = boost,
+                    queryName = queryName,
                 )
             }
         }
@@ -103,5 +110,7 @@ data class Bool(
                 compiler.visit(this, mustNot)
             }
         }
+        ctx.fieldIfNotNull("boost", boost)
+        ctx.fieldIfNotNull("_name", queryName)
     }
 }

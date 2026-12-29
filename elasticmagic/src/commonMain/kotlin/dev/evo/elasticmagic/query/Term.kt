@@ -13,8 +13,11 @@ data class Term<T>(
     val field: FieldOperations<T>,
     val term: T & Any,
     val boost: Float? = null,
+    override val queryName: String? = null,
 ) : QueryExpression {
     override val name = "term"
+
+    override fun named(queryName: String) = copy(queryName = queryName)
 
     override fun clone() = copy()
 
@@ -22,10 +25,11 @@ data class Term<T>(
         ctx: Serializer.ObjectCtx,
         compiler: BaseSearchQueryCompiler
     ) {
-        if (boost != null) {
+        if (boost != null || queryName != null) {
             ctx.obj(field.getQualifiedFieldName()) {
                 field("value", field.serializeTerm(term))
-                field("boost", boost)
+                fieldIfNotNull("boost", boost)
+                fieldIfNotNull("_name", queryName)
             }
         } else {
             ctx.field(field.getQualifiedFieldName(), field.serializeTerm(term))
@@ -42,8 +46,11 @@ data class Terms<T>(
     val field: FieldOperations<T>,
     val terms: List<T & Any>,
     val boost: Float? = null,
+    override val queryName: String? = null,
 ) : QueryExpression {
     override val name = "terms"
+
+    override fun named(queryName: String) = copy(queryName = queryName)
 
     override fun clone() = copy()
 
@@ -59,6 +66,7 @@ data class Terms<T>(
         if (boost != null) {
             ctx.field("boost", boost)
         }
+        ctx.fieldIfNotNull("_name", queryName)
     }
 }
 
@@ -70,8 +78,11 @@ data class Terms<T>(
 data class Ids(
     val values: List<String>,
     val boost: Float? = null,
+    override val queryName: String? = null,
 ) : QueryExpression {
     override val name = "ids"
+
+    override fun named(queryName: String) = copy(queryName = queryName)
 
     override fun clone() = copy()
 
@@ -80,6 +91,7 @@ data class Ids(
             compiler.visit(this, values)
         }
         ctx.fieldIfNotNull("boost", boost)
+        ctx.fieldIfNotNull("_name", queryName)
     }
 }
 
@@ -91,8 +103,11 @@ data class Ids(
 data class Exists(
     val field: FieldRef,
     val boost: Float? = null,
+    override val queryName: String? = null,
 ) : QueryExpression {
     override val name = "exists"
+
+    override fun named(queryName: String) = copy(queryName = queryName)
 
     override fun clone() = copy()
 
@@ -102,6 +117,7 @@ data class Exists(
     ) {
         ctx.field("field", field.getQualifiedFieldName())
         ctx.fieldIfNotNull("boost", boost)
+        ctx.fieldIfNotNull("_name", queryName)
     }
 }
 /**
@@ -119,6 +135,7 @@ data class Range<T>(
     val lte: T? = null,
     val relation: Relation? = null,
     val boost: Float? = null,
+    override val queryName: String? = null,
 ) : QueryExpression {
     override val name = "range"
 
@@ -127,6 +144,8 @@ data class Range<T>(
 
         override fun toValue(): String = name
     }
+
+    override fun named(queryName: String) = copy(queryName = queryName)
 
     override fun clone() = copy()
 
@@ -149,6 +168,7 @@ data class Range<T>(
             }
             fieldIfNotNull("relation", relation?.toValue())
             fieldIfNotNull("boost", boost)
+            fieldIfNotNull("_name", queryName)
         }
     }
 }

@@ -87,6 +87,18 @@ interface NamedExpression : ObjExpression {
 }
 
 interface QueryExpression : NamedExpression {
+    /**
+     * A name of the query. Hits contain names of the queries they matched.
+     *
+     * @see <https://www.elastic.co/guide/en/elasticsearch/reference/current/query-dsl-bool-query.html#named-queries>
+     */
+    val queryName: String?
+
+    /**
+     * Returns a copy of the query with the given [queryName].
+     */
+    fun named(queryName: String): QueryExpression
+
     override fun clone(): QueryExpression
 
     override fun rewrite(newNode: QueryExpressionNode<*>): QueryExpression {
@@ -113,6 +125,14 @@ data class QueryExpressionNode<T : QueryExpression>(
     val expression: T,
 ) : QueryExpression {
     override val name = expression.name
+
+    override val queryName: String?
+        get() = expression.queryName
+
+    @Suppress("UNCHECKED_CAST")
+    override fun named(queryName: String): QueryExpressionNode<T> {
+        return copy(expression = expression.named(queryName) as T)
+    }
 
     override fun children(): Iterator<Expression<*>>? {
         return expression.children()

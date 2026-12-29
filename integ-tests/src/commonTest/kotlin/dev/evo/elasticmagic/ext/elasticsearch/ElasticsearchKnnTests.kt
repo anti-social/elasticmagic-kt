@@ -75,6 +75,15 @@ class ElasticsearchKnnTests : ElasticsearchTestBase() {
             hits[0].source.shouldNotBeNull().location shouldBe listOf(5.2F, 3.9F)
             hits[1].source.shouldNotBeNull().location shouldBe listOf(5.2F, 4.4F)
             hits[2].source.shouldNotBeNull().location shouldBe listOf(4.9F, 3.4F)
+
+            // knn query was introduced in Elasticsearch 8.12
+            if (clusterVersion >= Version.Elasticsearch(8, 12, 0)) {
+                SearchQuery(
+                    Knn(HotelDoc.location, queryVector = listOf(5F, 4F), numCandidates = 3).named("knn")
+                )
+                    .search(index)
+                    .matchedQueriesById().values.toSet() shouldBe setOf(setOf("knn"))
+            }
         }
     }
 }

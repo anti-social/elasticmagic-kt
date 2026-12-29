@@ -11,6 +11,7 @@ data class FunctionScore(
     val scoreMode: ScoreMode? = null,
     val boostMode: BoostMode? = null,
     val minScore: Float? = null,
+    override val queryName: String? = null,
 ) : QueryExpression {
     override val name = "function_score"
 
@@ -24,6 +25,8 @@ data class FunctionScore(
 
         override fun toValue() = name.lowercase()
     }
+
+    override fun named(queryName: String) = copy(queryName = queryName)
 
     override fun clone() = copy()
 
@@ -49,7 +52,7 @@ data class FunctionScore(
 
     override fun reduce(): QueryExpression? {
         val reducedQuery = query?.reduce()
-        if (functions.isEmpty() && minScore == null) {
+        if (functions.isEmpty() && minScore == null && queryName == null) {
             return reducedQuery
         }
         val reducedFunctions = ArrayList<Function>(functions.size)
@@ -80,6 +83,7 @@ data class FunctionScore(
         ctx.fieldIfNotNull("score_mode", scoreMode?.toValue())
         ctx.fieldIfNotNull("boost_mode", boostMode?.toValue())
         ctx.fieldIfNotNull("min_score", minScore)
+        ctx.fieldIfNotNull("_name", queryName)
         ctx.array("functions") {
             compiler.visit(this, functions)
         }
