@@ -55,6 +55,18 @@ class NamedQueriesTests : BaseExpressionTest() {
             mapOf("term" to mapOf("status" to mapOf("value" to 1, "boost" to 2.0F, "_name" to "test")))
         )
         checkNamed(
+            Prefix(MovieDoc.genre, "hor"),
+            mapOf("prefix" to mapOf("genre" to mapOf("value" to "hor", "_name" to "test")))
+        )
+        checkNamed(
+            Wildcard(MovieDoc.genre, "h?r*"),
+            mapOf("wildcard" to mapOf("genre" to mapOf("value" to "h?r*", "_name" to "test")))
+        )
+        checkNamed(
+            Regexp(MovieDoc.genre, "ho.+"),
+            mapOf("regexp" to mapOf("genre" to mapOf("value" to "ho.+", "_name" to "test")))
+        )
+        checkNamed(
             Match(MovieDoc.name, "alien"),
             mapOf("match" to mapOf("name" to mapOf("query" to "alien", "_name" to "test")))
         )

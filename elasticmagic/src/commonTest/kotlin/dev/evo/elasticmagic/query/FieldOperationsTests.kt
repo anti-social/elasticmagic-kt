@@ -101,6 +101,60 @@ class FieldOperationsTests : BaseExpressionTest() {
     }
 
     @Test
+    fun prefix() {
+        MovieDoc.genre.prefix("hor").compile() shouldContainExactly mapOf(
+            "prefix" to mapOf(
+                "genre" to "hor"
+            )
+        )
+
+        MovieDoc.genre.prefix("hor", boost = 1.5F).compile() shouldContainExactly mapOf(
+            "prefix" to mapOf(
+                "genre" to mapOf(
+                    "value" to "hor",
+                    "boost" to 1.5F
+                )
+            )
+        )
+    }
+
+    @Test
+    fun wildcard() {
+        MovieDoc.genre.wildcard("h?r*").compile() shouldContainExactly mapOf(
+            "wildcard" to mapOf(
+                "genre" to "h?r*"
+            )
+        )
+
+        MovieDoc.genre.wildcard("h?r*", boost = 1.5F).compile() shouldContainExactly mapOf(
+            "wildcard" to mapOf(
+                "genre" to mapOf(
+                    "value" to "h?r*",
+                    "boost" to 1.5F
+                )
+            )
+        )
+    }
+
+    @Test
+    fun regexp() {
+        MovieDoc.genre.regexp("ho.+").compile() shouldContainExactly mapOf(
+            "regexp" to mapOf(
+                "genre" to "ho.+"
+            )
+        )
+
+        MovieDoc.genre.regexp("ho.+", boost = 1.5F).compile() shouldContainExactly mapOf(
+            "regexp" to mapOf(
+                "genre" to mapOf(
+                    "value" to "ho.+",
+                    "boost" to 1.5F
+                )
+            )
+        )
+    }
+
+    @Test
     fun exists() {
         MovieDoc.genre.exists().compile() shouldContainExactly mapOf(
             "exists" to mapOf(

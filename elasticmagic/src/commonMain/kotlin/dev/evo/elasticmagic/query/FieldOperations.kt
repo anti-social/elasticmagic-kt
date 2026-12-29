@@ -166,6 +166,15 @@ interface FieldOperations<T> : FieldRef, FieldFormat, BoostedField, StoredField,
 
 fun FieldOperations<String>.match(text: String): QueryExpression = Match(this, text)
 
+fun FieldOperations<String>.prefix(value: String, boost: Float? = null): QueryExpression =
+    Prefix(this, value, boost = boost)
+
+fun FieldOperations<String>.wildcard(value: String, boost: Float? = null): QueryExpression =
+    Wildcard(this, value, boost = boost)
+
+fun FieldOperations<String>.regexp(value: String, boost: Float? = null): QueryExpression =
+    Regexp(this, value, boost = boost)
+
 /**
  * A shortcut to get boosted field.
  */

@@ -1,5 +1,6 @@
 package dev.evo.elasticmagic.query
 
+import dev.evo.elasticmagic.Params
 import dev.evo.elasticmagic.ToValue
 import dev.evo.elasticmagic.compile.BaseSearchQueryCompiler
 import dev.evo.elasticmagic.serde.Serializer
@@ -67,6 +68,171 @@ data class Terms<T>(
             ctx.field("boost", boost)
         }
         ctx.fieldIfNotNull("_name", queryName)
+    }
+}
+
+/**
+ * Returns documents that contain terms starting with @param[value] in a @param[field].
+ *
+ * The [value] is not analyzed, so for text fields it is compared with the indexed terms as is.
+ *
+ * @param rewrite a method used to rewrite the query, see [Rewrite].
+ * @param caseInsensitive allows ASCII case insensitive matching. Requires Elasticsearch 7.10+ or Opensearch.
+ *
+ * @see <https://www.elastic.co/guide/en/elasticsearch/reference/7.15/query-dsl-prefix-query.html>
+ */
+data class Prefix(
+    val field: FieldOperations<String>,
+    val value: String,
+    val boost: Float? = null,
+    val rewrite: Rewrite? = null,
+    val caseInsensitive: Boolean? = null,
+    override val queryName: String? = null,
+) : QueryExpression {
+    override val name = "prefix"
+
+    override fun named(queryName: String) = copy(queryName = queryName)
+
+    override fun clone() = copy()
+
+    override fun visit(
+        ctx: Serializer.ObjectCtx,
+        compiler: BaseSearchQueryCompiler
+    ) {
+        val params = Params(
+            "boost" to boost,
+            "rewrite" to rewrite,
+            "case_insensitive" to caseInsensitive,
+            "_name" to queryName,
+        )
+        visitMultiTerm(ctx, compiler, field, value, params)
+    }
+}
+
+/**
+ * Returns documents that contain terms matching a wildcard pattern @param[value] in a @param[field].
+ *
+ * Supported wildcards are `?` that matches any single character and `*` that matches zero or more characters.
+ * Avoid patterns that begin with a wildcard, they can be slow.
+ *
+ * @param rewrite a method used to rewrite the query, see [Rewrite].
+ * @param caseInsensitive allows ASCII case insensitive matching. Requires Elasticsearch 7.10+ or Opensearch.
+ *
+ * @see <https://www.elastic.co/guide/en/elasticsearch/reference/7.15/query-dsl-wildcard-query.html>
+ */
+data class Wildcard(
+    val field: FieldOperations<String>,
+    val value: String,
+    val boost: Float? = null,
+    val rewrite: Rewrite? = null,
+    val caseInsensitive: Boolean? = null,
+    override val queryName: String? = null,
+) : QueryExpression {
+    override val name = "wildcard"
+
+    override fun named(queryName: String) = copy(queryName = queryName)
+
+    override fun clone() = copy()
+
+    override fun visit(
+        ctx: Serializer.ObjectCtx,
+        compiler: BaseSearchQueryCompiler
+    ) {
+        val params = Params(
+            "boost" to boost,
+            "rewrite" to rewrite,
+            "case_insensitive" to caseInsensitive,
+            "_name" to queryName,
+        )
+        visitMultiTerm(ctx, compiler, field, value, params)
+    }
+}
+
+/**
+ * Returns documents that contain terms matching a regular expression @param[value] in a @param[field].
+ *
+ * The expression must match an entire term, not a part of it.
+ *
+ * @param rewrite a method used to rewrite the query, see [Rewrite].
+ * @param caseInsensitive allows ASCII case insensitive matching. Requires Elasticsearch 7.10+ or Opensearch.
+ * @param flags enables optional operators of the regular expression engine. All of them are enabled by default,
+ *   an empty set disables them.
+ * @param maxDeterminizedStates a maximum number of automaton states required for the query.
+ *
+ * @see <https://www.elastic.co/guide/en/elasticsearch/reference/7.15/query-dsl-regexp-query.html>
+ */
+data class Regexp(
+    val field: FieldOperations<String>,
+    val value: String,
+    val boost: Float? = null,
+    val rewrite: Rewrite? = null,
+    val caseInsensitive: Boolean? = null,
+    val flags: Set<Flag>? = null,
+    val maxDeterminizedStates: Int? = null,
+    override val queryName: String? = null,
+) : QueryExpression {
+    override val name = "regexp"
+
+    /**
+     * Optional operators of the regular expression engine.
+     *
+     * @see <https://www.elastic.co/guide/en/elasticsearch/reference/7.15/regexp-syntax.html#regexp-optional-operators>
+     */
+    enum class Flag : ToValue<String> {
+        /**
+         * Enables `~` operator that negates the shortest following pattern.
+         * Opensearch 3.0 accepts the flag but does not support the operator.
+         */
+        COMPLEMENT,
+        /** Enables `#` operator that does not match any string. */
+        EMPTY,
+        /** Enables `<>` operators that match a numeric range. */
+        INTERVAL,
+        /** Enables `&` operator that requires both of the patterns to match. */
+        INTERSECTION,
+        /** Enables `@` operator that matches any entire string. */
+        ANYSTRING;
+
+        override fun toValue(): String = name
+    }
+
+    override fun named(queryName: String) = copy(queryName = queryName)
+
+    override fun clone() = copy()
+
+    override fun visit(
+        ctx: Serializer.ObjectCtx,
+        compiler: BaseSearchQueryCompiler
+    ) {
+        val params = Params(
+            "boost" to boost,
+            "rewrite" to rewrite,
+            "case_insensitive" to caseInsensitive,
+            "flags" to flags?.let { flags ->
+                // An empty string enables all the operators
+                if (flags.isEmpty()) "NONE" else flags.joinToString("|", transform = Flag::toValue)
+            },
+            "max_determinized_states" to maxDeterminizedStates,
+            "_name" to queryName,
+        )
+        visitMultiTerm(ctx, compiler, field, value, params)
+    }
+}
+
+private fun visitMultiTerm(
+    ctx: Serializer.ObjectCtx,
+    compiler: BaseSearchQueryCompiler,
+    field: FieldOperations<String>,
+    value: String,
+    params: Params,
+) {
+    if (params.isEmpty()) {
+        ctx.field(field.getQualifiedFieldName(), value)
+    } else {
+        ctx.obj(field.getQualifiedFieldName()) {
+            field("value", value)
+            compiler.visit(this, params)
+        }
     }
 }
 
