@@ -40,6 +40,129 @@ class TermTests : BaseExpressionTest() {
     }
 
     @Test
+    fun prefix() {
+        Prefix(MovieDoc.genre, "hor").compile() shouldContainExactly mapOf(
+            "prefix" to mapOf(
+                "genre" to "hor"
+            )
+        )
+
+        Prefix(
+            MovieDoc.stars.name,
+            "bru",
+            boost = 2.0F,
+            rewrite = Rewrite.TopTerms(10),
+            caseInsensitive = true,
+        ).compile() shouldContainExactly mapOf(
+            "prefix" to mapOf(
+                "stars.name" to mapOf(
+                    "value" to "bru",
+                    "boost" to 2.0F,
+                    "rewrite" to "top_terms_10",
+                    "case_insensitive" to true
+                )
+            )
+        )
+
+        checkClone(Prefix(MovieDoc.genre, "hor", boost = 2.0F))
+    }
+
+    @Test
+    fun prefix_rewrite() {
+        val rewrites = mapOf(
+            Rewrite.ConstantScore to "constant_score",
+            Rewrite.ConstantScoreBlended to "constant_score_blended",
+            Rewrite.ConstantScoreBoolean to "constant_score_boolean",
+            Rewrite.ScoringBoolean to "scoring_boolean",
+            Rewrite.TopTermsBlendedFreqs(10) to "top_terms_blended_freqs_10",
+            Rewrite.TopTermsBoost(10) to "top_terms_boost_10",
+            Rewrite.TopTerms(10) to "top_terms_10",
+        )
+        for ((rewrite, expected) in rewrites) {
+            Prefix(MovieDoc.genre, "hor", rewrite = rewrite).compile() shouldContainExactly mapOf(
+                "prefix" to mapOf(
+                    "genre" to mapOf(
+                        "value" to "hor",
+                        "rewrite" to expected
+                    )
+                )
+            )
+        }
+    }
+
+    @Test
+    fun wildcard() {
+        Wildcard(MovieDoc.genre, "h?r*").compile() shouldContainExactly mapOf(
+            "wildcard" to mapOf(
+                "genre" to "h?r*"
+            )
+        )
+
+        Wildcard(
+            MovieDoc.stars.name,
+            "h?r*",
+            boost = 2.0F,
+            rewrite = Rewrite.ConstantScore,
+            caseInsensitive = true,
+        ).compile() shouldContainExactly mapOf(
+            "wildcard" to mapOf(
+                "stars.name" to mapOf(
+                    "value" to "h?r*",
+                    "boost" to 2.0F,
+                    "rewrite" to "constant_score",
+                    "case_insensitive" to true,
+                )
+            )
+        )
+
+        checkClone(Wildcard(MovieDoc.genre, "h?r*", boost = 2.0F))
+    }
+
+    @Test
+    fun regexp() {
+        Regexp(MovieDoc.genre, "ho.+").compile() shouldContainExactly mapOf(
+            "regexp" to mapOf(
+                "genre" to "ho.+"
+            )
+        )
+
+        Regexp(
+            MovieDoc.stars.name,
+            "ho.+",
+            boost = 2.0F,
+            rewrite = Rewrite.ConstantScore,
+            caseInsensitive = true,
+            flags = setOf(Regexp.Flag.INTERVAL, Regexp.Flag.COMPLEMENT),
+            maxDeterminizedStates = 20_000,
+        ).compile() shouldContainExactly mapOf(
+            "regexp" to mapOf(
+                "stars.name" to mapOf(
+                    "value" to "ho.+",
+                    "boost" to 2.0F,
+                    "rewrite" to "constant_score",
+                    "case_insensitive" to true,
+                    "flags" to "INTERVAL|COMPLEMENT",
+                    "max_determinized_states" to 20_000,
+                )
+            )
+        )
+
+        checkClone(Regexp(MovieDoc.genre, "ho.+", boost = 2.0F))
+    }
+
+    @Test
+    fun regexp_emptyFlags() {
+        Regexp(MovieDoc.genre, "ho.+", flags = emptySet()).compile() shouldContainExactly mapOf(
+            "regexp" to mapOf(
+                "genre" to mapOf(
+                    "value" to "ho.+",
+                    "flags" to "NONE"
+                )
+            )
+        )
+    }
+
+    @Test
     fun exists() {
         Exists(MovieDoc.description).compile() shouldContainExactly mapOf(
             "exists" to mapOf(

@@ -31,13 +31,20 @@ import dev.evo.elasticmagic.query.MatchAll
 import dev.evo.elasticmagic.query.MatchPhrase
 import dev.evo.elasticmagic.query.MultiMatch
 import dev.evo.elasticmagic.query.Nested
+import dev.evo.elasticmagic.query.Prefix
 import dev.evo.elasticmagic.query.Range
+import dev.evo.elasticmagic.query.Regexp
+import dev.evo.elasticmagic.query.Rewrite
 import dev.evo.elasticmagic.query.Script
 import dev.evo.elasticmagic.query.Sort
 import dev.evo.elasticmagic.query.StoredField
 import dev.evo.elasticmagic.query.Term
 import dev.evo.elasticmagic.query.Terms
+import dev.evo.elasticmagic.query.Wildcard
 import dev.evo.elasticmagic.query.match
+import dev.evo.elasticmagic.query.prefix
+import dev.evo.elasticmagic.query.regexp
+import dev.evo.elasticmagic.query.wildcard
 import dev.evo.elasticmagic.transport.ElasticsearchException
 import dev.evo.elasticmagic.types.KeywordType
 import io.kotest.assertions.throwables.shouldThrow
@@ -498,6 +505,9 @@ class SearchQueryTests : ElasticsearchTestBase() {
         val queries = listOf(
             Term(OrderDoc.user.id, 1),
             Terms(OrderDoc.user.id, listOf(1, 3)),
+            Prefix(OrderDoc.user.phone, "223"),
+            Wildcard(OrderDoc.user.phone, "22?-*"),
+            Regexp(OrderDoc.user.phone, "2+3-.*"),
             Ids(listOf("101")),
             Exists(OrderDoc.comment),
             Range(OrderDoc.user.id, lt = 2),
@@ -607,6 +617,218 @@ class SearchQueryTests : ElasticsearchTestBase() {
             searchResult.maxScore.shouldNotBeNull() shouldBe 0.0F
 
             checkOrderHits(searchResult.hits, setOf("101", "102", "104"))
+        }
+    }
+
+    @Test
+    fun prefixQuery() = runTestWithSerdes {
+        withFixtures(OrderDoc, listOf(karlssonsJam, littleBrotherDogStuff)) {
+            val searchResult = SearchQuery(::OrderDocSource, OrderDoc.user.phone.prefix("223", boost = 2.0F))
+                .search(index)
+
+            searchResult.totalHits shouldBe 1
+            searchResult.maxScore shouldBe 2.0F
+            checkOrderHits(searchResult.hits, setOf("101"))
+        }
+    }
+
+    @Test
+    fun multiTermQueries_rewrite() = runTestWithSerdes {
+        val supportsBlended = when (val version = cluster.getVersion()) {
+            is Version.Elasticsearch -> version >= Version.Elasticsearch(8, 17, 0)
+            is Version.Opensearch -> version >= Version.Opensearch(3, 0, 0)
+        }
+        val rewrites = buildList {
+            add(Rewrite.ConstantScore)
+            if (supportsBlended) {
+                add(Rewrite.ConstantScoreBlended)
+            }
+            add(Rewrite.ConstantScoreBoolean)
+            add(Rewrite.ScoringBoolean)
+            add(Rewrite.TopTermsBlendedFreqs(10))
+            add(Rewrite.TopTermsBoost(10))
+            add(Rewrite.TopTerms(10))
+        }
+
+        withFixtures(OrderDoc, listOf(karlssonsJam, littleBrotherDogStuff)) {
+            for (rewrite in rewrites) {
+                val queries = listOf(
+                    Prefix(OrderDoc.user.name, "karl", rewrite = rewrite),
+                    Wildcard(OrderDoc.user.name, "k?rl*", rewrite = rewrite),
+                    Regexp(OrderDoc.user.name, "karl.+", rewrite = rewrite),
+                )
+                for (query in queries) {
+                    withClue(query.toString()) {
+                        SearchQuery(query)
+                            .search(index)
+                            .hits.map { it.id } shouldBe listOf("101")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun multiTermQueries_caseInsensitive() = runTestWithSerdes {
+        val version = cluster.getVersion()
+        if (version is Version.Elasticsearch && version < Version.Elasticsearch(7, 10, 0)) {
+            return@runTestWithSerdes
+        }
+
+        val orderWithLetters = DynDocSource {
+            it[OrderDoc.user.phone] = "a-123"
+        }
+            .withActionMeta(id = "201")
+
+        withFixtures(OrderDoc, listOf(orderWithLetters, littleBrotherDogStuff)) {
+            val queries = listOf(
+                Prefix(OrderDoc.user.phone, "A-", caseInsensitive = true),
+                Wildcard(OrderDoc.user.phone, "A-*", caseInsensitive = true),
+                Regexp(OrderDoc.user.phone, "A-.+", caseInsensitive = true),
+            )
+            for (query in queries) {
+                withClue(query.toString()) {
+                    SearchQuery(query)
+                        .search(index)
+                        .hits.map { it.id } shouldBe listOf("201")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun wildcardQuery() = runTestWithSerdes {
+        withFixtures(OrderDoc, listOf(karlssonsJam, littleBrotherDogStuff)) {
+            val searchResult = SearchQuery(::OrderDocSource, OrderDoc.user.phone.wildcard("2?3-*", boost = 2.0F))
+                .search(index)
+
+            searchResult.totalHits shouldBe 1
+            searchResult.maxScore shouldBe 2.0F
+            checkOrderHits(searchResult.hits, setOf("101"))
+
+            SearchQuery(OrderDoc.user.phone.wildcard("2?-*"))
+                .search(index)
+                .totalHits shouldBe 0
+        }
+    }
+
+    @Test
+    fun regexpQuery() = runTestWithSerdes {
+        withFixtures(OrderDoc, listOf(karlssonsJam, littleBrotherDogStuff)) {
+            val searchResult = SearchQuery(::OrderDocSource, OrderDoc.user.phone.regexp("2+3-[0-9]+", boost = 2.0F))
+                .search(index)
+
+            searchResult.totalHits shouldBe 1
+            searchResult.maxScore shouldBe 2.0F
+            checkOrderHits(searchResult.hits, setOf("101"))
+
+            // An expression must match the entire term
+            SearchQuery(OrderDoc.user.phone.regexp("2+3"))
+                .search(index)
+                .totalHits shouldBe 0
+        }
+    }
+
+    @Test
+    fun regexpQuery_flags() = runTestWithSerdes {
+        withFixtures(OrderDoc, listOf(karlssonsJam, littleBrotherDogStuff)) {
+            val interval = Regexp(OrderDoc.user.phone, "<200-300>-322", maxDeterminizedStates = 20_000)
+            val expectedIds = mapOf(
+                interval to listOf("101"),
+                interval.copy(flags = setOf(Regexp.Flag.INTERVAL)) to listOf("101"),
+                interval.copy(flags = Regexp.Flag.entries.toSet()) to listOf("101"),
+                interval.copy(flags = setOf(Regexp.Flag.INTERSECTION)) to emptyList(),
+                interval.copy(flags = emptySet()) to emptyList(),
+            )
+            for ((query, ids) in expectedIds) {
+                withClue(query.toString()) {
+                    SearchQuery(query).search(index).hits.map { it.id } shouldBe ids
+                }
+            }
+        }
+    }
+
+    @Test
+    fun regexpQuery_operators() = runTestWithSerdes {
+        val version = cluster.getVersion()
+        val operators = buildMap {
+            // Opensearch 3.0 silently ignores the flag
+            if (version !is Version.Opensearch || version < Version.Opensearch(3, 0, 0)) {
+                put(Regexp.Flag.COMPLEMENT, "~(123-321)")
+            }
+            put(Regexp.Flag.INTERVAL, "<200-300>-322")
+            put(Regexp.Flag.INTERSECTION, "2.+&.+322")
+            put(Regexp.Flag.ANYSTRING, "@322")
+        }
+
+        withFixtures(OrderDoc, listOf(karlssonsJam, littleBrotherDogStuff)) {
+            for ((flag, value) in operators) {
+                withClue("$flag: $value") {
+                    val query = Regexp(OrderDoc.user.phone, value, flags = setOf(flag))
+                    SearchQuery(query)
+                        .search(index)
+                        .hits.map { it.id } shouldBe listOf("101")
+
+                    // An operator is an ordinary character when it is not enabled
+                    SearchQuery(query.copy(flags = Regexp.Flag.entries.toSet() - flag))
+                        .search(index)
+                        .totalHits shouldBe 0
+                }
+            }
+        }
+    }
+
+    @Test
+    fun regexpQuery_maxDeterminizedStates() = runTestWithSerdes {
+        withFixtures(OrderDoc, listOf(karlssonsJam, littleBrotherDogStuff)) {
+            val query = Regexp(OrderDoc.user.phone, ".*2.{6}")
+
+            SearchQuery(query.copy(maxDeterminizedStates = 20_000))
+                .search(index)
+                .hits.map { it.id } shouldBe listOf("101")
+
+            shouldThrow<ElasticsearchException> {
+                SearchQuery(query.copy(maxDeterminizedStates = 1)).search(index)
+            }
+        }
+    }
+
+    @Test
+    fun multiTermQueries_textField() = runTestWithSerdes {
+        withFixtures(OrderDoc, listOf(karlssonsJam, littleBrotherDogStuff)) {
+            // Values are not analyzed but indexed terms are in lower case
+            val expectedIds = mapOf(
+                OrderDoc.user.name.prefix("karl") to listOf("101"),
+                OrderDoc.user.name.prefix("Karl") to emptyList(),
+                OrderDoc.user.name.wildcard("k*son") to listOf("101"),
+                OrderDoc.user.name.wildcard("K*son") to emptyList(),
+                OrderDoc.user.name.regexp("k.+son") to listOf("101"),
+                OrderDoc.user.name.regexp("K.+son") to emptyList(),
+            )
+            for ((query, ids) in expectedIds) {
+                withClue(query.toString()) {
+                    SearchQuery(query).search(index).hits.map { it.id } shouldBe ids
+                }
+            }
+        }
+    }
+
+    @Test
+    fun multiTermQueries_nested() = runTestWithSerdes {
+        withFixtures(OrderDoc, listOf(karlssonsJam, littleBrotherDogStuff)) {
+            val queries = listOf(
+                OrderDoc.items.productName.prefix("coll"),
+                OrderDoc.items.productName.wildcard("c?ll*"),
+                OrderDoc.items.productName.regexp("col+ar"),
+            )
+            for (query in queries) {
+                withClue(query.toString()) {
+                    SearchQuery()
+                        .filter(Nested(OrderDoc.items, query))
+                        .search(index)
+                        .hits.map { it.id } shouldBe listOf("105")
+                }
+            }
         }
     }
 
