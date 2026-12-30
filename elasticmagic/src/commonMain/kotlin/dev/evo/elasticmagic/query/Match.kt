@@ -121,6 +121,56 @@ data class MatchPhrase(
     }
 }
 
+/**
+ * Returns documents that contain the words of a @param[query] in the same order.
+ * The last word is treated as a prefix.
+ *
+ * @param slop a maximum number of positions allowed between matching words.
+ * @param maxExpansions a maximum number of terms the last word can be expanded to.
+ *
+ * @see <https://www.elastic.co/guide/en/elasticsearch/reference/7.15/query-dsl-match-query-phrase-prefix.html>
+ */
+data class MatchPhrasePrefix(
+    val field: FieldOperations<String>,
+    val query: String,
+    val slop: Int? = null,
+    val maxExpansions: Int? = null,
+    val boost: Float? = null,
+    val analyzer: String? = null,
+    val params: Params? = null,
+    override val queryName: String? = null,
+) : QueryExpression {
+    override val name = "match_phrase_prefix"
+
+    override fun named(queryName: String) = copy(queryName = queryName)
+
+    override fun clone() = copy()
+
+    override fun visit(
+        ctx: Serializer.ObjectCtx,
+        compiler: BaseSearchQueryCompiler
+    ) {
+        val params = Params(
+            Params(
+                "slop" to slop,
+                "max_expansions" to maxExpansions,
+                "boost" to boost,
+                "analyzer" to analyzer,
+                "_name" to queryName,
+            ),
+            params,
+        )
+        if (params.isEmpty()) {
+            ctx.field(field.getQualifiedFieldName(), query)
+        } else {
+            ctx.obj(field.getQualifiedFieldName()) {
+                field("query", query)
+                compiler.visit(this, params)
+            }
+        }
+    }
+}
+
 abstract class MatchAllQuery : QueryExpression {
     abstract val boost: Float?
     abstract val params: Params?

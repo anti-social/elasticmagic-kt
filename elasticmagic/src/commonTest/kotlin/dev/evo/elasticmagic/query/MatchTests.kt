@@ -83,6 +83,40 @@ class MatchTests : BaseExpressionTest() {
     }
 
     @Test
+    fun matchPhrasePrefix() {
+        MatchPhrasePrefix(
+            MovieDoc.description, "quick brown f"
+        ).compile() shouldContainExactly mapOf(
+            "match_phrase_prefix" to mapOf(
+                "description" to "quick brown f"
+            )
+        )
+
+        MatchPhrasePrefix(
+            MovieDoc.description,
+            "quick brown f",
+            slop = 3,
+            maxExpansions = 10,
+            boost = 1.5F,
+            analyzer = "text",
+            params = Params("boost" to 2),
+        ).compile() shouldContainExactly mapOf(
+            "match_phrase_prefix" to mapOf(
+                "description" to mapOf(
+                    "query" to "quick brown f",
+                    "slop" to 3,
+                    "max_expansions" to 10,
+                    // Custom params have precedence over the other settings
+                    "boost" to 2,
+                    "analyzer" to "text",
+                )
+            )
+        )
+
+        checkClone(MatchPhrasePrefix(MovieDoc.description, "quick brown f", boost = 2.0F))
+    }
+
+    @Test
     fun matchAll() {
         MatchAll.compile() shouldContainExactly mapOf(
             "match_all" to emptyMap<String, Any>()
