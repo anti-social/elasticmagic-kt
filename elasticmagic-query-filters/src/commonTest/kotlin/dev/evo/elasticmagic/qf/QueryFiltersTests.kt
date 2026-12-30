@@ -54,9 +54,10 @@ class QueryFiltersTests : BaseCompilerTest<SearchQueryCompiler>(::SearchQueryCom
 
         val sq = SearchQuery()
         val appliedFilters = BikeQueryFilters.apply(sq, emptyMap())
-        val expectedQuery = mutableMapOf(
+        val expectedQuery = mapOf(
             "from" to 0,
             "size" to 10,
+            "track_total_hits" to true,
             "aggs" to mapOf(
                 "qf:manufacturer" to mapOf(
                     "terms" to mapOf(
@@ -70,9 +71,6 @@ class QueryFiltersTests : BaseCompilerTest<SearchQueryCompiler>(::SearchQueryCom
                 )
             )
         )
-        if (features.supportsTrackingOfTotalHits) {
-            expectedQuery["track_total_hits"] = true
-        }
 
         compile(sq).body shouldContainExactly expectedQuery
 

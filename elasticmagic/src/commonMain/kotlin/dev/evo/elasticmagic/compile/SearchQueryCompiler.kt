@@ -155,7 +155,7 @@ open class SearchQueryCompiler(
         if (searchQuery.trackScores != null) {
             ctx.field("track_scores", searchQuery.trackScores)
         }
-        if (searchQuery.trackTotalHits != null && features.supportsTrackingOfTotalHits) {
+        if (searchQuery.trackTotalHits != null) {
             ctx.field("track_total_hits", searchQuery.trackTotalHits)
         }
         if (searchQuery.source != null) {

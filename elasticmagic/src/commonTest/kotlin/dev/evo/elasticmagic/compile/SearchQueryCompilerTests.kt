@@ -621,14 +621,9 @@ class SearchQueryCompilerTests : BaseCompilerTest<SearchQueryCompiler>(::SearchQ
 
     @Test
     fun trackTotalHits() = testWithCompiler {
-        val searchQueryBody = compile(SearchQuery().trackTotalHits(true)).body
-        if (features.supportsTrackingOfTotalHits) {
-            searchQueryBody shouldContainExactly mapOf(
-                "track_total_hits" to true
-            )
-        } else {
-            searchQueryBody shouldContainExactly emptyMap()
-        }
+        compile(SearchQuery().trackTotalHits(true)).body shouldContainExactly mapOf(
+            "track_total_hits" to true
+        )
     }
 
     @Test

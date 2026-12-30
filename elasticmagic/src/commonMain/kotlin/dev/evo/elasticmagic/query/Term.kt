@@ -230,7 +230,7 @@ data class Regexp(
  * @param maxExpansions a maximum number of terms the query can match.
  * @param prefixLength a number of leading characters that must match exactly.
  * @param transpositions whether a swap of two adjacent characters is a single edit.
- *   Enabled by default except for Elasticsearch 6.x.
+ *   Enabled by default.
  *
  * @see <https://www.elastic.co/guide/en/elasticsearch/reference/7.15/query-dsl-fuzzy-query.html>
  */
