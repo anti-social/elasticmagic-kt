@@ -23,6 +23,18 @@ enum class VectorSimilarity : ToValue<String> {
     override fun toValue() = name.lowercase()
 }
 
+/**
+ * A dense vector field type.
+ *
+ * <b>Note:</b>
+ *
+ * Indices created in Elasticsearch 9.2+ do not return vectors inside a document source by default.
+ * To get a vector either request the field explicitly with
+ * [dev.evo.elasticmagic.SearchQuery.source] or create an index with the
+ * `index.mapping.exclude_source_vectors` setting set to `false`.
+ *
+ * @see <https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/dense-vector>
+ */
 class DenseVector<T: Number>(
     private val elementType: VectorElementType<T>,
     private val dims: Short? = null,

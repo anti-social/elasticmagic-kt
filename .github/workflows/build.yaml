@@ -119,6 +119,10 @@ jobs:
           es-major-version: 8
           es-image: elasticsearch:8.7.1
           es-url: https://localhost:9200
+        - es-distribution: elasticsearch
+          es-major-version: 9
+          es-image: elasticsearch:9.6.0
+          es-url: https://localhost:9200
         - es-distribution: opensearch
           es-major-version: 2
           es-image: opensearchproject/opensearch:2.17.1

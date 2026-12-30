@@ -68,6 +68,8 @@ class ElasticsearchKnnTests : ElasticsearchTestBase() {
                         numCandidates = 10,
                     )
                 )
+                // Elasticsearch 9.2+ excludes vectors from a source by default
+                .source(HotelDoc.location)
                 .search(index)
             searchResult.totalHits shouldBe 3
             val hits = searchResult.hits
