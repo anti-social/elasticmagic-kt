@@ -31,6 +31,7 @@ import dev.evo.elasticmagic.query.Ids
 import dev.evo.elasticmagic.query.Match
 import dev.evo.elasticmagic.query.MatchAll
 import dev.evo.elasticmagic.query.MatchPhrase
+import dev.evo.elasticmagic.query.MatchPhrasePrefix
 import dev.evo.elasticmagic.query.MultiMatch
 import dev.evo.elasticmagic.query.Nested
 import dev.evo.elasticmagic.query.Prefix
@@ -502,6 +503,7 @@ class SearchQueryTests : ElasticsearchTestBase() {
             Range(OrderDoc.user.id, lt = 2),
             Match(OrderDoc.user.name, "karlson"),
             MatchPhrase(OrderDoc.user.name, "karlson"),
+            MatchPhrasePrefix(OrderDoc.user.name, "karl"),
             MultiMatch("karlson", listOf(OrderDoc.user.name, OrderDoc.comment)),
             Bool.must(isKarlsson),
             DisMax(listOf(isKarlsson)),
@@ -853,6 +855,29 @@ class SearchQueryTests : ElasticsearchTestBase() {
             for ((query, ids) in expectedIds) {
                 withClue(query.toString()) {
                     SearchQuery(query).search(index).hits.map { it.id }.toSet() shouldBe ids
+                }
+            }
+        }
+    }
+
+    @Test
+    fun matchPhrasePrefixQuery() = runTestWithSerdes {
+        withFixtures(OrderDoc, listOf(karlssonsJam, littleBrotherDogStuff)) {
+            // The indexed comment is "Call me later"
+            val comment = OrderDoc.comment
+            val expectedIds = mapOf(
+                MatchPhrasePrefix(comment, "call me la") to listOf("101"),
+                MatchPhrasePrefix(comment, "call me later") to listOf("101"),
+                // Only the last word is a prefix
+                MatchPhrasePrefix(comment, "ca me later") to emptyList(),
+                MatchPhrasePrefix(comment, "me call") to emptyList(),
+                MatchPhrasePrefix(comment, "call la") to emptyList(),
+                MatchPhrasePrefix(comment, "call la", slop = 1) to listOf("101"),
+                MatchPhrasePrefix(comment, "call me la", maxExpansions = 1) to listOf("101"),
+            )
+            for ((query, ids) in expectedIds) {
+                withClue(query.toString()) {
+                    SearchQuery(query).search(index).hits.map { it.id } shouldBe ids
                 }
             }
         }

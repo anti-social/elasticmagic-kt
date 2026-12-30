@@ -79,6 +79,10 @@ class NamedQueriesTests : BaseExpressionTest() {
             mapOf("match_phrase" to mapOf("name" to mapOf("query" to "alien", "_name" to "test")))
         )
         checkNamed(
+            MatchPhrasePrefix(MovieDoc.name, "ali"),
+            mapOf("match_phrase_prefix" to mapOf("name" to mapOf("query" to "ali", "_name" to "test")))
+        )
+        checkNamed(
             Range(MovieDoc.rating, gt = 7.0F),
             mapOf("range" to mapOf("rating" to mapOf("gt" to 7.0F, "_name" to "test")))
         )
@@ -157,6 +161,10 @@ class NamedQueriesTests : BaseExpressionTest() {
         MatchPhrase(MovieDoc.name, "alien", boost = 2.0F, params = params)
             .named("test")
             .compile() shouldContainExactly mapOf("match_phrase" to compiledMatch)
+
+        MatchPhrasePrefix(MovieDoc.name, "alien", boost = 2.0F, params = params)
+            .named("test")
+            .compile() shouldContainExactly mapOf("match_phrase_prefix" to compiledMatch)
 
         MatchAll(boost = 2.0F, params = params)
             .named("test")
