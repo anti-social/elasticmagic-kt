@@ -81,7 +81,7 @@ interface Deserializer {
         fun anyOrNull(): Any?
         fun any(): Any = anyOrNull() ?: err("missing value")
         fun intOrNull(): Int?
-        fun int(): Int = intOrNull() ?: err("not a boolean")
+        fun int(): Int = intOrNull() ?: err("not an integer")
         fun longOrNull(): Long?
         fun long(): Long = longOrNull() ?: err("not a long")
         fun floatOrNull(): Float?
