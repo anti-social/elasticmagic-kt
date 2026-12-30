@@ -44,13 +44,7 @@ class CreateIndexCompiler(
                 }
                 if (input.mapping != null) {
                     obj("mappings") {
-                        if (features.requiresMappingTypeName) {
-                            obj("_doc") {
-                                mappingCompiler.visit(this, input.mapping)
-                            }
-                        } else {
-                            mappingCompiler.visit(this, input.mapping)
-                        }
+                        mappingCompiler.visit(this, input.mapping)
                     }
                 }
                 if (input.aliases.isNotEmpty()) {

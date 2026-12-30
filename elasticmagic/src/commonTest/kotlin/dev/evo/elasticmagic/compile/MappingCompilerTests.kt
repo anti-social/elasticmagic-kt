@@ -19,7 +19,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlin.test.Test
 
 class MappingCompilerTests : BaseTest() {
-    val esFeatures = ElasticsearchFeatures.ES_6_0
+    val esFeatures = ElasticsearchFeatures.ES_7_0
     private val compiler = MappingCompiler(
         esFeatures,
         SearchQueryCompiler(esFeatures)

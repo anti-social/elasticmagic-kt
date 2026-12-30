@@ -273,23 +273,8 @@ class SearchQueryTests : ElasticsearchTestBase() {
                         scriptType = "number"
                     )
                 )
-            when (val version = cluster.getVersion()) {
-                is Version.Opensearch -> {
-                    shouldThrow<ElasticsearchException.BadRequest> {
-                        query.search(index)
-                    }
-                }
-                is Version.Elasticsearch -> {
-                    if (version.major < 7) {
-                        shouldThrow<ElasticsearchException.Internal> {
-                            query.search(index)
-                        }
-                    } else {
-                        shouldThrow<ElasticsearchException.BadRequest> {
-                            query.search(index)
-                        }
-                    }
-                }
+            shouldThrow<ElasticsearchException.BadRequest> {
+                query.search(index)
             }
         }
     }
@@ -986,8 +971,7 @@ class SearchQueryTests : ElasticsearchTestBase() {
                 .search(index)
 
             searchResult.totalHits shouldBe 4
-            // Elasticsearch 6.x has max score 0.0, but 7.x has null
-            (searchResult.maxScore ?: 0.0) shouldBe 0.0
+            searchResult.maxScore.shouldBeNull()
             searchResult.hits.size shouldBe 0
 
             val statusesAgg = searchResult.agg<TermsAggResult<OrderStatus>>("statuses")
@@ -1060,20 +1044,11 @@ class SearchQueryTests : ElasticsearchTestBase() {
         withFixtures(OrderDoc, listOf(
             karlssonsJam, karlssonsBestDonuts, karlssonsJustDonuts, littleBrotherDogStuff
         )) {
-            val version = index.cluster.getVersion()
-            val interval = if (
-                version is Version.Opensearch ||
-                version is Version.Elasticsearch && version.major >= 7
-            ) {
-                DateHistogramAgg.Interval.Calendar(CalendarInterval.YEAR)
-            } else {
-                DateHistogramAgg.Interval.Legacy("1y")
-            }
             val searchResult = SearchQuery(::OrderDocSource)
                 .aggs(
                     "orders_by_year" to DateHistogramAgg(
                         OrderDoc.dateCreated,
-                        interval = interval,
+                        interval = DateHistogramAgg.Interval.Calendar(CalendarInterval.YEAR),
                     ),
                 )
                 .size(0)
@@ -1118,7 +1093,7 @@ class SearchQueryTests : ElasticsearchTestBase() {
                 .search(index)
 
             searchResult.totalHits shouldBe 4
-            searchResult.maxScore ?: 0.0 shouldBe 0.0
+            searchResult.maxScore.shouldBeNull()
             searchResult.hits.size shouldBe 0
 
             val cartItemsAgg = searchResult.agg<SingleBucketAggResult>("cart_items")

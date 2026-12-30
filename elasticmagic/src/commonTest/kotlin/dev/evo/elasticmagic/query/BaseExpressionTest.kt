@@ -11,7 +11,7 @@ import io.kotest.matchers.types.shouldNotBeSameInstanceAs
 
 @Suppress("UnnecessaryAbstractClass")
 abstract class BaseExpressionTest : BaseTest() {
-    protected val compiler = SearchQueryCompiler(ElasticsearchFeatures.ES_6_0)
+    protected val compiler = SearchQueryCompiler(ElasticsearchFeatures.ES_7_0)
 
     protected class YearDoc(field: BoundField<BaseDocSource, Nothing>) : SubDocument(field) {
         val year by int()

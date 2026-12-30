@@ -61,9 +61,6 @@ class ActionMetaCompiler(
 
     private fun visit(ctx: Serializer.ObjectCtx, meta: ActionMeta) {
         ctx.fieldIfNotNull("_id", meta.id)
-        if (features.requiresMappingTypeName) {
-            ctx.field("_type", "_doc")
-        }
         ctx.fieldIfNotNull("routing", meta.routing)
     }
 }

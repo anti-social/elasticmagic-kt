@@ -112,10 +112,6 @@ jobs:
       matrix:
         include:
         - es-distribution: elasticsearch
-          es-major-version: 6
-          es-image: elasticsearch:6.8.23
-          es-url: http://localhost:9200
-        - es-distribution: elasticsearch
           es-major-version: 7
           es-image: elasticsearch:7.17.10
           es-url: http://localhost:9200

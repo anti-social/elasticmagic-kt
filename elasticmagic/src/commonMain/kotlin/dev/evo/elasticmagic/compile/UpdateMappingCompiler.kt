@@ -26,15 +26,9 @@ class UpdateMappingCompiler(
         serde: Serde,
         input: PreparedUpdateMapping
     ): ApiRequest<UpdateMappingResult> {
-        val path = if (features.requiresMappingTypeName) {
-            "${input.indexName}/_mapping/_doc"
-        } else {
-            "${input.indexName}/_mapping"
-
-        }
         return ApiRequest(
             method = Method.PUT,
-            path = path,
+            path = "${input.indexName}/_mapping",
             parameters = Parameters(
                 "allow_no_indices" to input.allowNoIndices,
                 "ignore_unavailable" to input.ignoreUnavailable,

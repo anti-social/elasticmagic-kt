@@ -2686,15 +2686,12 @@ public final class dev/evo/elasticmagic/compile/DeleteByQueryCompiler : dev/evo/
 
 public final class dev/evo/elasticmagic/compile/ElasticsearchFeatures : java/lang/Enum {
 	public static final field Companion Ldev/evo/elasticmagic/compile/ElasticsearchFeatures$Companion;
-	public static final field ES_6_0 Ldev/evo/elasticmagic/compile/ElasticsearchFeatures;
 	public static final field ES_7_0 Ldev/evo/elasticmagic/compile/ElasticsearchFeatures;
 	public static final field OS_1_0 Ldev/evo/elasticmagic/compile/ElasticsearchFeatures;
 	public static final field OS_2_0 Ldev/evo/elasticmagic/compile/ElasticsearchFeatures;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public final fun getRequiresMappingTypeName ()Z
 	public final fun getRuntimeFieldsMappingName ()Ljava/lang/String;
 	public final fun getRuntimeFieldsSearchQueryName ()Ljava/lang/String;
-	public final fun getSupportsTrackingOfTotalHits ()Z
 	public static fun valueOf (Ljava/lang/String;)Ldev/evo/elasticmagic/compile/ElasticsearchFeatures;
 	public static fun values ()[Ldev/evo/elasticmagic/compile/ElasticsearchFeatures;
 }

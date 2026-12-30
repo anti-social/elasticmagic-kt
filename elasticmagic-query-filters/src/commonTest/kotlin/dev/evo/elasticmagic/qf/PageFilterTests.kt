@@ -36,13 +36,11 @@ class PageFilterTests : BaseCompilerTest<SearchQueryCompiler>(::SearchQueryCompi
         val sq = SearchQuery()
         ctx.apply(sq, emptyList())
 
-        val expectedQuery = buildMap {
-            put("from", 0)
-            put("size", 10)
-            if (features.supportsTrackingOfTotalHits) {
-                put("track_total_hits", true)
-            }
-        }
+        val expectedQuery = mapOf(
+            "from" to 0,
+            "size" to 10,
+            "track_total_hits" to true,
+        )
         compile(sq).body shouldContainExactly expectedQuery
 
         val page = ctx.processResult(
@@ -70,13 +68,11 @@ class PageFilterTests : BaseCompilerTest<SearchQueryCompiler>(::SearchQueryCompi
         val sq = SearchQuery()
         ctx.apply(sq, emptyList())
 
-        val expectedQuery = buildMap {
-            put("from", 10000)
-            put("size", 0)
-            if (features.supportsTrackingOfTotalHits) {
-                put("track_total_hits", true)
-            }
-        }
+        val expectedQuery = mapOf(
+            "from" to 10000,
+            "size" to 0,
+            "track_total_hits" to true,
+        )
         compile(sq).body shouldContainExactly expectedQuery
 
         val page = ctx.processResult(
@@ -102,13 +98,11 @@ class PageFilterTests : BaseCompilerTest<SearchQueryCompiler>(::SearchQueryCompi
         val sq = SearchQuery()
         ctx.apply(sq, emptyList())
 
-        val expectedQuery = buildMap {
-            put("from", 9999)
-            put("size", 1)
-            if (features.supportsTrackingOfTotalHits) {
-                put("track_total_hits", true)
-            }
-        }
+        val expectedQuery = mapOf(
+            "from" to 9999,
+            "size" to 1,
+            "track_total_hits" to true,
+        )
         compile(sq).body shouldContainExactly expectedQuery
 
         val page = ctx.processResult(
@@ -136,13 +130,11 @@ class PageFilterTests : BaseCompilerTest<SearchQueryCompiler>(::SearchQueryCompi
         val sq = SearchQuery()
         ctx.apply(sq, emptyList())
 
-        val expectedQuery = buildMap {
-            put("from", 0)
-            put("size", 50)
-            if (features.supportsTrackingOfTotalHits) {
-                put("track_total_hits", true)
-            }
-        }
+        val expectedQuery = mapOf(
+            "from" to 0,
+            "size" to 50,
+            "track_total_hits" to true,
+        )
         compile(sq).body shouldContainExactly expectedQuery
     }
 
@@ -154,13 +146,11 @@ class PageFilterTests : BaseCompilerTest<SearchQueryCompiler>(::SearchQueryCompi
         val sq = SearchQuery()
         ctx.apply(sq, emptyList())
 
-        val expectedQuery = buildMap {
-            put("from", 0)
-            put("size", 10)
-            if (features.supportsTrackingOfTotalHits) {
-                put("track_total_hits", true)
-            }
-        }
+        val expectedQuery = mapOf(
+            "from" to 0,
+            "size" to 10,
+            "track_total_hits" to true,
+        )
         compile(sq).body shouldContainExactly expectedQuery
     }
 
