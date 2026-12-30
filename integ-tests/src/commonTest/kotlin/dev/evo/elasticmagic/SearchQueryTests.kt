@@ -1138,7 +1138,7 @@ class SearchQueryTests : ElasticsearchTestBase() {
                     emit(
                         doc[params.timestampField].value
                             .dayOfWeekEnum
-                            .getDisplayName(TextStyle.FULL, Locale.ROOT)
+                            .getDisplayName(TextStyle.FULL, Locale.ENGLISH)
                     )""".trimIndent(),
                     params = Params(
                         "timestampField" to OrderDoc.dateCreated
@@ -1155,14 +1155,9 @@ class SearchQueryTests : ElasticsearchTestBase() {
             searchResult.hits.size shouldBe 4
             if (version is Version.Opensearch) {
                 // Opensearch does not support sorting for derived (runtime) fields
-                val expectedDaysOfWeek = if (version >= Version.Opensearch(3, 0, 0)) {
-                    setOf("Thu", "Tue", "Wed")
-                } else {
-                    setOf("Thursday", "Tuesday", "Wednesday")
-                }
                 searchResult.hits
                     .flatMap { hit -> hit.fields[dayOfWeekField] }
-                    .toSet() shouldBe expectedDaysOfWeek
+                    .toSet() shouldBe setOf("Thursday", "Tuesday", "Wednesday")
                 searchResult.hits.flatMap(SearchHit<*>::sort) shouldBe listOf(
                     null, null, null, null
                 )
@@ -1179,15 +1174,9 @@ class SearchQueryTests : ElasticsearchTestBase() {
             }
             val daysOfWeekAgg = searchResult.agg<TermsAggResult<String>>("days_of_week")
             daysOfWeekAgg.buckets.size shouldBe 3
-            if (version is Version.Opensearch && version >= Version.Opensearch(3, 0, 0)) {
-                daysOfWeekAgg.buckets[0].key shouldBe "Thu"
-                daysOfWeekAgg.buckets[1].key shouldBe "Tue"
-                daysOfWeekAgg.buckets[2].key shouldBe "Wed"
-            } else {
-                daysOfWeekAgg.buckets[0].key shouldBe "Thursday"
-                daysOfWeekAgg.buckets[1].key shouldBe "Tuesday"
-                daysOfWeekAgg.buckets[2].key shouldBe "Wednesday"
-            }
+            daysOfWeekAgg.buckets[0].key shouldBe "Thursday"
+            daysOfWeekAgg.buckets[1].key shouldBe "Tuesday"
+            daysOfWeekAgg.buckets[2].key shouldBe "Wednesday"
             daysOfWeekAgg.buckets[0].docCount shouldBe 2
             daysOfWeekAgg.buckets[1].docCount shouldBe 1
             daysOfWeekAgg.buckets[2].docCount shouldBe 1
