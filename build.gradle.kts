@@ -91,6 +91,9 @@ subprojects {
         group = "Reporting"
         description = "Generate Jacoco coverage report."
 
+        // The report covers classes of all the published projects
+        dependsOn((publishProjects - rootProject).map { p -> "${p.path}:compileKotlinJvm" })
+
         classDirectories.setFrom(allKotlinClassDirs)
         sourceDirectories.setFrom(allKotlinSourceDirs)
 
@@ -100,10 +103,6 @@ subprojects {
             xml.required.set(true)
             csv.required.set(false)
         }
-    }
-
-    tasks.findByName("jvmTest")?.run {
-        finalizedBy("jacocoJVMTestReport")
     }
 
     tasks.withType<KotlinNativeHostTest>().configureEach {
@@ -156,6 +155,7 @@ subprojects {
         }
         tasks.findByName("jvmTest")?.run {
             outputs.upToDateWhen { false }
+            finalizedBy("jacocoJVMTestReport")
         }
 
         val detektConfig = "$rootDir/detekt.yml"
