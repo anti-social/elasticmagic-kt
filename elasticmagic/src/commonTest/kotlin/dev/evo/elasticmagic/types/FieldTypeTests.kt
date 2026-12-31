@@ -11,7 +11,6 @@ import dev.evo.elasticmagic.serde.platform
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.maps.shouldContainExactly
-import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -27,42 +26,6 @@ class FieldTypeTests : BaseTest() {
     private fun shouldNotDeserialize(type: FieldType<*, *>, value: Any) {
         shouldThrow<ValueDeserializationException> {
             type.deserialize(value)
-        }
-    }
-
-    @Test
-    fun serializationError() {
-        shouldThrow<ValueSerializationException> {
-            serErr("test")
-        }.let { ex ->
-            ex.message shouldBe "Cannot serialize [test]"
-            ex.cause.shouldBeNull()
-        }
-
-        val cause = IllegalStateException("cause")
-        shouldThrow<ValueSerializationException> {
-            serErr(null, cause)
-        }.let { ex ->
-            ex.message shouldBe "Cannot serialize [null]"
-            ex.cause shouldBeSameInstanceAs cause
-        }
-    }
-
-    @Test
-    fun deserializationError() {
-        shouldThrow<ValueDeserializationException> {
-            deErr("test", "Int")
-        }.let { ex ->
-            ex.message shouldBe "Cannot deserialize [test] to [Int]"
-            ex.cause.shouldBeNull()
-        }
-
-        val cause = IllegalStateException("cause")
-        shouldThrow<ValueDeserializationException> {
-            deErr(null, "Int", cause)
-        }.let { ex ->
-            ex.message shouldBe "Cannot deserialize [null] to [Int]"
-            ex.cause shouldBeSameInstanceAs cause
         }
     }
 

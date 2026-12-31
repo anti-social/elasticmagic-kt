@@ -15,22 +15,10 @@ class ValueSerializationException(value: Any?, cause: Throwable? = null) :
     IllegalArgumentException("Cannot serialize [$value]", cause)
 
 /**
- * A shortcut to throw [ValueSerializationException].
- */
-fun serErr(v: Any?, cause: Throwable? = null): Nothing =
-    throw ValueSerializationException(v, cause)
-
-/**
  * An exception for deserialization errors.
  */
 class ValueDeserializationException(value: Any?, type: String, cause: Throwable? = null) :
     IllegalArgumentException("Cannot deserialize [$value] to [$type]", cause)
-
-/**
- * A shortcut to throw [ValueDeserializationException].
- */
-fun deErr(v: Any?, type: String, cause: Throwable? = null): Nothing =
-    throw ValueDeserializationException(v, type, cause)
 
 /**
  * A field type is responsible for serialization/deserialization of

@@ -5390,13 +5390,6 @@ public final class dev/evo/elasticmagic/types/FieldType$DefaultImpls {
 	public static fun serializeTerm (Ldev/evo/elasticmagic/types/FieldType;Ljava/lang/Object;)Ljava/lang/Object;
 }
 
-public final class dev/evo/elasticmagic/types/FieldTypeKt {
-	public static final fun deErr (Ljava/lang/Object;Ljava/lang/String;Ljava/lang/Throwable;)Ljava/lang/Void;
-	public static synthetic fun deErr$default (Ljava/lang/Object;Ljava/lang/String;Ljava/lang/Throwable;ILjava/lang/Object;)Ljava/lang/Void;
-	public static final fun serErr (Ljava/lang/Object;Ljava/lang/Throwable;)Ljava/lang/Void;
-	public static synthetic fun serErr$default (Ljava/lang/Object;Ljava/lang/Throwable;ILjava/lang/Object;)Ljava/lang/Void;
-}
-
 public final class dev/evo/elasticmagic/types/FloatRangeType : dev/evo/elasticmagic/types/RangeType {
 	public static final field INSTANCE Ldev/evo/elasticmagic/types/FloatRangeType;
 }
