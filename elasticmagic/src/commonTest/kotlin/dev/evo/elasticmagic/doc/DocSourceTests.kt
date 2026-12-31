@@ -1071,6 +1071,24 @@ class DocSourceTests : BaseTest() {
         order.toSource() shouldContainExactly emptyMap()
     }
 
+    @Test
+    fun dynDocSource_changeSubDocument() {
+        val order = DynDocSource(mapOf("user" to mapOf("id" to 1)))
+        val user = order[OrderDoc.user].shouldNotBeNull()
+
+        user[OrderDoc.user.opinion.rating] = 5F
+        user[OrderDoc.user.opinion].shouldNotBeNull()[OrderDoc.user.opinion.rating] shouldBe 5F
+        order[OrderDoc.user.opinion].shouldNotBeNull()[OrderDoc.user.opinion.rating] shouldBe 5F
+
+        user[OrderDoc.user.opinion] = DynDocSource {
+            it[OrderDoc.user.opinion.rating] = 6F
+        }
+        order[OrderDoc.user.opinion].shouldNotBeNull()[OrderDoc.user.opinion.rating] shouldBe 6F
+        order.toSource() shouldContainExactly mapOf(
+            "user" to mapOf("id" to 1, "opinion" to mapOf("rank" to 6F))
+        )
+    }
+
     object ProductDoc : Document() {
         class NameFields(field: BoundField<String, String>) : SubFields<String>(field) {
             val sort by keyword()
