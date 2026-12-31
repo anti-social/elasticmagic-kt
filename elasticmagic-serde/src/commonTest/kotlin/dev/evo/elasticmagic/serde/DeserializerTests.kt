@@ -45,6 +45,11 @@ class DeserializerTests {
     }
 
     @Test
+    fun err() {
+        shouldFail("test") { Deserializer.err("test") }
+    }
+
+    @Test
     fun obj_values() {
         val ctx = obj(
             "int" to 1,
