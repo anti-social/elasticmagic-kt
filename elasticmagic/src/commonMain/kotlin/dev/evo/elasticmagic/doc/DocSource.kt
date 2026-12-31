@@ -147,7 +147,9 @@ open class DocSource : BaseDocSource() {
         var h = this::class.hashCode()
         for (p in fieldProps) {
             h = 37 * h + p.isInitialized.hashCode()
-            h = 37 * h + p.value.hashCode()
+            if (p.isInitialized) {
+                h = 37 * h + p.value.hashCode()
+            }
         }
         return h
     }
