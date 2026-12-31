@@ -29,23 +29,16 @@ object DocSourceFactory {
     ): (Deserializer.ObjectCtx) -> DocSource {
         val sourceFactoriesMap = sourceFactories.toMap()
         val joinFieldName = sourceFactories
-            .map { (_, sourceFactory) -> sourceFactory() }
-            .fold(null) { curJoinFieldName: String?, docSource ->
-                if (curJoinFieldName == null) {
-                    docSource.getJoinFieldName()
-                } else {
-                    val joinFieldName = docSource.getJoinFieldName()
-                        ?: throw IllegalArgumentException(
-                            "Missing join field"
-                        )
-                    if (curJoinFieldName != joinFieldName) {
-                        throw IllegalArgumentException(
-                            "Document sources have different join fields: " +
-                                    "'$curJoinFieldName' and '$joinFieldName'"
-                        )
-                    }
-                    curJoinFieldName
+            .map { (_, sourceFactory) ->
+                sourceFactory().getJoinFieldName()
+                    ?: throw IllegalArgumentException("Missing join field")
+            }
+            .reduceOrNull { curJoinFieldName, joinFieldName ->
+                require(curJoinFieldName == joinFieldName) {
+                    "Document sources have different join fields: " +
+                            "'$curJoinFieldName' and '$joinFieldName'"
                 }
+                curJoinFieldName
             }
         require(joinFieldName != null) {
             "Missing join field"

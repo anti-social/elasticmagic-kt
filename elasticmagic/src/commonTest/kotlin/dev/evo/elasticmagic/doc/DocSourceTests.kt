@@ -1235,6 +1235,12 @@ class DocSourceTests : BaseTest() {
         }.message shouldBe "Missing join field"
         shouldThrow<IllegalArgumentException> {
             DocSourceFactory.byJoin(
+                "question" to ::WithoutJoinDocSource,
+                "answer" to ::AnswerDocSource,
+            )
+        }.message shouldBe "Missing join field"
+        shouldThrow<IllegalArgumentException> {
+            DocSourceFactory.byJoin(
                 "question" to ::QuestionDocSource,
                 "answer" to ::OtherQuestionDocSource,
             )
