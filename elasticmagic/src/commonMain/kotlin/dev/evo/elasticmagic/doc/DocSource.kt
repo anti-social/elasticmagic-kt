@@ -508,7 +508,7 @@ class DynDocSource private constructor(
         var curSource = this.source
         for ((ix, fieldName) in path.subList(0, path.size - 1).withIndex()) {
             val subDocSource = when (val subDocSource = curSource[fieldName]) {
-                null -> DynDocSource(prefix = path.subList(0, ix + 1))
+                null -> DynDocSource(prefix = prefix + path.subList(0, ix + 1))
                 is DynDocSource -> subDocSource
                 is List<*> -> throw IllegalArgumentException(
                     "Cannot traverse through a list value: ${currentFieldName(path, ix)}"
@@ -524,7 +524,7 @@ class DynDocSource private constructor(
 
         val serializedValue = if (value != null) serialize(value) else null
         if (serializedValue is DynDocSource) {
-            serializedValue.stripPrefix(path)
+            serializedValue.stripPrefix(prefix + path)
         }
         curSource[path.last()] = serializedValue
     }
