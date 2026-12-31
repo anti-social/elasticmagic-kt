@@ -100,7 +100,9 @@ class ActionSourceCompiler(
                         ctx.fieldIfNotNull("doc_as_upsert", source.docAsUpsert)
                     }
                     is UpdateSource.WithScript<*> -> {
-                        searchQueryCompiler.visit(ctx, source.script)
+                        ctx.obj("script") {
+                            searchQueryCompiler.visit(this, source.script)
+                        }
                     }
                 }
             }

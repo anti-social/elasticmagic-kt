@@ -1,5 +1,6 @@
 package dev.evo.elasticmagic.bulk
 
+import dev.evo.elasticmagic.Params
 import dev.evo.elasticmagic.compile.ActionCompiler
 import dev.evo.elasticmagic.compile.BaseCompilerTest
 import dev.evo.elasticmagic.compile.CompilerSet
@@ -37,7 +38,14 @@ class ActionsTests : BaseCompilerTest<ActionCompiler>({ features -> CompilerSet(
     }
     private val upsertDocSource = mapOf("name" to "New lamp")
 
-    private val script = Script.Source("ctx._source.price += 1")
+    private val script = Script.Source(
+        "ctx._source.price += params.inc",
+        params = Params("inc" to 1),
+    )
+    private val scriptSource = mapOf(
+        "source" to "ctx._source.price += params.inc",
+        "params" to mapOf("inc" to 1),
+    )
 
     private fun Serializer.ObjectCtx.toMap(): Map<String, Any?> {
         return shouldBeInstanceOf<TestSerializer.ObjectCtx>().toMap()
@@ -248,22 +256,23 @@ class ActionsTests : BaseCompilerTest<ActionCompiler>({ features -> CompilerSet(
     }
 
     @Test
-    fun updateSource_withScript() {
-        val source = UpdateSource.WithScript<ProductDocSource>(script)
-        source.script shouldBe script
-        source.scriptedUpsert.shouldBeNull()
-        source.upsert.shouldBeNull()
-        source.detectNoop.shouldBeNull()
-
-        val sourceWithUpsert = UpdateSource.WithScript(
-            script,
-            scriptedUpsert = true,
-            upsert = upsertDoc,
-            detectNoop = false,
+    fun update_withScript() = testWithCompiler {
+        shouldCompile(
+            UpdateAction(IdActionMeta("1"), UpdateSource.WithScript<ProductDocSource>(script)),
+            header = mapOf("update" to mapOf("_id" to "1")),
+            source = mapOf("script" to scriptSource),
         )
-        sourceWithUpsert.script shouldBe script
-        sourceWithUpsert.scriptedUpsert shouldBe true
-        sourceWithUpsert.upsert shouldBeSameInstanceAs upsertDoc
-        sourceWithUpsert.detectNoop shouldBe false
+        shouldCompile(
+            UpdateAction(
+                IdActionMeta("1"),
+                UpdateSource.WithScript(script, upsert = upsertDoc, detectNoop = false),
+            ),
+            header = mapOf("update" to mapOf("_id" to "1")),
+            source = mapOf(
+                "script" to scriptSource,
+                "upsert" to upsertDocSource,
+                "detect_noop" to false,
+            ),
+        )
     }
 }
