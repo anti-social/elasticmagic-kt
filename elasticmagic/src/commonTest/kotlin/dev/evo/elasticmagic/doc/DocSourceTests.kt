@@ -978,6 +978,12 @@ class DocSourceTests : BaseTest() {
         checkEqual(DynDocSource(), DynDocSource())
         checkEqual(DynDocSource(source), DynDocSource(source))
 
+        // Order of the fields doesn't matter
+        checkEqual(
+            DynDocSource(mapOf("id" to 1L, "status" to 2)),
+            DynDocSource(mapOf("status" to 2, "id" to 1L)),
+        )
+
         checkNotEqual(DynDocSource(source), DynDocSource())
         checkNotEqual(DynDocSource(source), source)
         checkNotEqual(DynDocSource(source), null)
