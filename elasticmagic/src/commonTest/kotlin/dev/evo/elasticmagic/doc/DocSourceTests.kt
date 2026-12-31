@@ -1089,6 +1089,23 @@ class DocSourceTests : BaseTest() {
         )
     }
 
+    @Test
+    fun dynDocSource_reuseSubDocument() {
+        val order = DynDocSource(
+            mapOf("user" to mapOf("id" to 1, "opinion" to mapOf("rank" to 5)))
+        )
+
+        val otherOrder = DynDocSource()
+        otherOrder[OrderDoc.user] = order[OrderDoc.user]
+        otherOrder[OrderDoc.user.opinion] = order[OrderDoc.user.opinion]
+        otherOrder shouldBe order
+        otherOrder.toSource() shouldBe order.toSource()
+
+        shouldThrow<IllegalArgumentException> {
+            otherOrder[OrderDoc.user] = order[OrderDoc.user.opinion]
+        }
+    }
+
     object ProductDoc : Document() {
         class NameFields(field: BoundField<String, String>) : SubFields<String>(field) {
             val sort by keyword()
