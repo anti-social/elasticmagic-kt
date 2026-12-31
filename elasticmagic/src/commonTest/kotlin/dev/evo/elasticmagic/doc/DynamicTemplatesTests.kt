@@ -49,6 +49,14 @@ class DynamicTemplatesTests {
     }
 
     @Test
+    fun matchOptions_path() {
+        matches(
+            DynamicTemplates.MatchOptions(pathMatch = "user.*", pathUnmatch = "*.middle"),
+            "user.name", "user.company.name", "name", "users", "company.name", "user.middle"
+        ) shouldBe listOf(true, true, false, false, false, false)
+    }
+
+    @Test
     fun runtimeTemplates() {
         val doc = object : Document() {
             val any by template(runtime = Runtime(), match = "any_*")
