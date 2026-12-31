@@ -1,5 +1,7 @@
 package dev.evo.elasticmagic.doc
 
+import dev.evo.elasticmagic.BaseTest
+import dev.evo.elasticmagic.types.Join
 import dev.evo.elasticmagic.types.RequiredListType
 import dev.evo.elasticmagic.types.SourceType
 
@@ -8,11 +10,12 @@ import io.kotest.matchers.maps.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 
 import kotlin.test.Test
 
-class DocSourceTests {
+class DocSourceTests : BaseTest() {
     object OrderDoc : Document() {
         class UserOpinionDoc(field: DocSourceField) : SubDocument(field) {
             val rating by float("rank")
@@ -854,5 +857,303 @@ class DocSourceTests {
             "total" to 666.66f,
             "user" to mapOf("id" to 777)
         )
+    }
+
+    @Test
+    fun defaultValue_overridden() {
+        class OrderDocSource : DocSource() {
+            var total by OrderDoc.total.default { 1.5F }
+        }
+
+        val order = OrderDocSource()
+        order.total = 2.5F
+        order.total shouldBe 2.5F
+        order.toSource() shouldContainExactly mapOf("total" to 2.5F)
+
+        order.fromSource(mapOf("total" to 3.5F))
+        order.total shouldBe 3.5F
+
+        order.fromSource(mapOf("total" to null))
+        order.total shouldBe 1.5F
+
+        order.total = 2.5F
+        order.fromSource(emptySource())
+        order.total shouldBe 1.5F
+    }
+
+    @Test
+    fun subFields() {
+        class ProductDocSource : DocSource() {
+            var name by ProductDoc.name
+        }
+
+        val product = ProductDocSource()
+        product.name.shouldBeNull()
+        product.name = "Lamp"
+        product.toSource() shouldContainExactly mapOf("name" to "Lamp")
+        product.fromSource(mapOf("name" to "Desk"))
+        product.name shouldBe "Desk"
+    }
+
+    @Test
+    fun duplicateField() {
+        class OrderDocSource : DocSource() {
+            var status by OrderDoc.status
+            var sameStatus by OrderDoc.status.required()
+        }
+
+        shouldThrow<IllegalStateException> {
+            OrderDocSource()
+        }.message shouldBe "Field [status] has already been bound to this document source"
+    }
+
+    @Test
+    fun duplicateJoinField() {
+        class QuestionDocSource : DocSource() {
+            var join by QuestionDoc.join
+            var otherJoin by OtherQuestionDoc.otherJoin
+        }
+
+        shouldThrow<IllegalStateException> {
+            QuestionDocSource()
+        }.message shouldBe
+                "Join field has already been bound to this document source as [join] field"
+    }
+
+    private class PairDocSource(id: Long? = null) : DocSource() {
+        var id by OrderDoc.id.required()
+        var status by OrderDoc.status
+
+        init {
+            if (id != null) {
+                this.id = id
+            }
+        }
+    }
+
+    private class OtherPairDocSource : DocSource() {
+        var id by OrderDoc.id.required()
+        var status by OrderDoc.status
+    }
+
+    private fun checkEqual(source: BaseDocSource, other: BaseDocSource) {
+        (source == other) shouldBe true
+        (other == source) shouldBe true
+        source.hashCode() shouldBe other.hashCode()
+    }
+
+    private fun checkNotEqual(source: BaseDocSource, other: Any?) {
+        (source == other) shouldBe false
+    }
+
+    @Test
+    fun docSource_equality() {
+        checkEqual(PairDocSource(1), PairDocSource(1))
+        checkEqual(
+            PairDocSource(1).apply { status = 2 },
+            PairDocSource(1).apply { status = 2 },
+        )
+        (PairDocSource() == PairDocSource()) shouldBe true
+
+        checkNotEqual(PairDocSource(1), PairDocSource(2))
+        checkNotEqual(PairDocSource(1), PairDocSource())
+        checkNotEqual(PairDocSource(), PairDocSource(1))
+        // A null value differs from a missing one
+        checkNotEqual(PairDocSource(1), PairDocSource(1).apply { status = null })
+        checkNotEqual(PairDocSource(1), OtherPairDocSource().apply { id = 1 })
+        checkNotEqual(PairDocSource(1), DynDocSource(mapOf("id" to 1L)))
+        checkNotEqual(PairDocSource(1), null)
+    }
+
+    @Test
+    fun docSource_toString() {
+        PairDocSource().toString() shouldBe "PairDocSource()"
+        PairDocSource(1).toString() shouldBe "PairDocSource(id=1)"
+        PairDocSource(1).apply { status = null }.toString() shouldBe "PairDocSource(id=1, status=null)"
+    }
+
+    @Test
+    fun dynDocSource_equality() {
+        val source = mapOf("id" to 1L, "status" to null, "user" to mapOf("id" to 2))
+        checkEqual(DynDocSource(), DynDocSource())
+        checkEqual(DynDocSource(source), DynDocSource(source))
+
+        checkNotEqual(DynDocSource(source), DynDocSource())
+        checkNotEqual(DynDocSource(source), source)
+        checkNotEqual(DynDocSource(source), null)
+
+        // Sub document knows about its place inside a parent
+        val user = DynDocSource(source)[OrderDoc.user].shouldNotBeNull()
+        user shouldNotBe DynDocSource(mapOf("id" to 2))
+    }
+
+    @Test
+    fun dynDocSource_toString() {
+        val order = DynDocSource(mapOf("user" to mapOf("id" to 1)))
+        order.toString() shouldBe "DynDocSource(prefix = [], " +
+                "source = {user=DynDocSource(prefix = [user], source = {id=1})})"
+    }
+
+    @Test
+    fun dynDocSource_missingAndNullValues() {
+        val order = DynDocSource()
+        order["id"].shouldBeNull()
+        order["user.id"].shouldBeNull()
+        order[OrderDoc.user].shouldBeNull()
+        order[OrderDoc.user.id].shouldBeNull()
+
+        order[OrderDoc.id] = null
+        order["status"] = null
+        order[OrderDoc.user] = null
+        order[OrderDoc.id].shouldBeNull()
+        order[OrderDoc.user].shouldBeNull()
+        order.toSource() shouldContainExactly mapOf("id" to null, "status" to null, "user" to null)
+
+        order.clearSource()
+        order.toSource() shouldContainExactly emptyMap()
+    }
+
+    @Test
+    fun dynDocSource_subFields() {
+        val product = DynDocSource()
+        product[ProductDoc.name].shouldBeNull()
+        product[ProductDoc.name] = "Lamp"
+        product[ProductDoc.name] shouldBe "Lamp"
+        product.toSource() shouldContainExactly mapOf("name" to "Lamp")
+    }
+
+    @Test
+    fun dynDocSource_traverseThroughNotSubDocument() {
+        val listMessage = "Cannot traverse through a list value: user"
+        val valueMessage = "Expected sub document for field: user"
+        for ((user, message) in listOf(listOf(mapOf("id" to 1)) to listMessage, 1 to valueMessage)) {
+            val order = DynDocSource(mapOf("user" to user))
+            shouldThrow<IllegalArgumentException> {
+                order[OrderDoc.user.id]
+            }.message shouldBe message
+            shouldThrow<IllegalArgumentException> {
+                order[OrderDoc.user.id] = 2
+            }.message shouldBe message
+            order.toSource() shouldContainExactly mapOf("user" to user)
+        }
+    }
+
+    @Test
+    fun dynDocSource_fieldOutsideOfSubDocument() {
+        val order = DynDocSource(mapOf("user" to mapOf("opinion" to mapOf("rank" to 1))))
+
+        val user = order[OrderDoc.user].shouldNotBeNull()
+        shouldThrow<IllegalArgumentException> {
+            user[OrderDoc.id]
+        }.message shouldBe "Field name id does not start with sub document prefix: user"
+
+        val opinion = order[OrderDoc.user.opinion].shouldNotBeNull()
+        shouldThrow<IllegalArgumentException> {
+            opinion[OrderDoc.id] = 1L
+        }.message shouldBe "Field name id does not start with sub document prefix: user.opinion"
+    }
+
+    @Test
+    fun dynDocSource_bindWrongSubDocument() {
+        val order = DynDocSource()
+        shouldThrow<IllegalArgumentException> {
+            order[OrderDoc.user] = DynDocSource {
+                it[OrderDoc.user.id] = 1
+                it[OrderDoc.id] = 2L
+            }
+        }.message shouldBe "Cannot bind sub document to prefix user: another fields are present"
+        shouldThrow<IllegalArgumentException> {
+            order[OrderDoc.user] = DynDocSource(mapOf("id" to 1))
+        }.message shouldBe "Cannot bind sub document to prefix user: another fields are present"
+        shouldThrow<IllegalArgumentException> {
+            order[OrderDoc.user] = DynDocSource(mapOf("user" to 1))
+        }.message shouldBe "Expected sub document for field: user"
+        order.toSource() shouldContainExactly emptyMap()
+    }
+
+    object ProductDoc : Document() {
+        class NameFields(field: BoundField<String, String>) : SubFields<String>(field) {
+            val sort by keyword()
+        }
+
+        val name by text().subFields(::NameFields)
+    }
+
+    object QuestionDoc : Document() {
+        val join by join(relations = mapOf("question" to listOf("answer")))
+        val text by text()
+    }
+
+    object OtherQuestionDoc : Document() {
+        val otherJoin by join("other_join", relations = mapOf("question" to listOf("answer")))
+    }
+
+    private class QuestionDocSource : DocSource() {
+        var join by QuestionDoc.join
+        var text by QuestionDoc.text
+    }
+
+    private class AnswerDocSource : DocSource() {
+        var join by QuestionDoc.join.required()
+        var text by QuestionDoc.text
+    }
+
+    private class OtherQuestionDocSource : DocSource() {
+        var join by OtherQuestionDoc.otherJoin
+    }
+
+    private class WithoutJoinDocSource : DocSource() {
+        var text by QuestionDoc.text
+    }
+
+    @Test
+    fun docSourceFactory_byJoin() {
+        val factory = DocSourceFactory.byJoin(
+            "question" to ::QuestionDocSource,
+            "answer" to ::AnswerDocSource,
+        )
+        fun createSource(join: Any): DocSource {
+            val rawSource = mapOf("join" to join, "text" to "test")
+            return factory(deserializer.wrapObj(mapOf("_source" to rawSource)))
+                .apply { fromSource(rawSource) }
+        }
+
+        createSource("question")
+            .shouldBeInstanceOf<QuestionDocSource>()
+            .join shouldBe Join("question")
+        createSource(mapOf("name" to "question"))
+            .shouldBeInstanceOf<QuestionDocSource>()
+            .join shouldBe Join("question")
+        createSource(mapOf("name" to "answer", "parent" to "1"))
+            .shouldBeInstanceOf<AnswerDocSource>()
+            .join shouldBe Join("answer", "1")
+        shouldThrow<IllegalStateException> {
+            createSource("comment")
+        }.message shouldBe "No source factory for 'comment' type"
+    }
+
+    @Test
+    fun docSourceFactory_byJoin_wrongSources() {
+        QuestionDocSource().getJoinFieldName() shouldBe "join"
+        WithoutJoinDocSource().getJoinFieldName().shouldBeNull()
+
+        shouldThrow<IllegalArgumentException> {
+            DocSourceFactory.byJoin()
+        }.message shouldBe "Missing join field"
+        shouldThrow<IllegalArgumentException> {
+            DocSourceFactory.byJoin("question" to ::WithoutJoinDocSource)
+        }.message shouldBe "Missing join field"
+        shouldThrow<IllegalArgumentException> {
+            DocSourceFactory.byJoin(
+                "question" to ::QuestionDocSource,
+                "answer" to ::WithoutJoinDocSource,
+            )
+        }.message shouldBe "Missing join field"
+        shouldThrow<IllegalArgumentException> {
+            DocSourceFactory.byJoin(
+                "question" to ::QuestionDocSource,
+                "answer" to ::OtherQuestionDocSource,
+            )
+        }.message shouldBe "Document sources have different join fields: 'join' and 'other_join'"
     }
 }
