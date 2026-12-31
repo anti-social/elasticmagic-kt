@@ -49,6 +49,24 @@ class FieldTypeTests : BaseTest() {
     }
 
     @Test
+    fun deserializationError() {
+        shouldThrow<ValueDeserializationException> {
+            deErr("test", "Int")
+        }.let { ex ->
+            ex.message shouldBe "Cannot deserialize [test] to [Int]"
+            ex.cause.shouldBeNull()
+        }
+
+        val cause = IllegalStateException("cause")
+        shouldThrow<ValueDeserializationException> {
+            deErr(null, "Int", cause)
+        }.let { ex ->
+            ex.message shouldBe "Cannot deserialize [null] to [Int]"
+            ex.cause shouldBeSameInstanceAs cause
+        }
+    }
+
+    @Test
     fun byte() {
         ByteType.name shouldBe "byte"
         ByteType.termType shouldBe Byte::class
