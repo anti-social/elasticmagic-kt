@@ -69,6 +69,20 @@ class DocumentFieldsTests {
         doc.age.getMappingParams() shouldBe params
     }
 
+    enum class Status { NEW, DONE }
+
+    @Test
+    fun enumField_keepsParams() {
+        val doc = object : Document() {
+            val status by keyword(index = false).enum<Status>()
+            val statusId by int("status_id", store = true).enum(Status::ordinal)
+            val plain by keyword().enum<Status>()
+        }
+        doc.status.getMappingParams() shouldBe Params("index" to false)
+        doc.statusId.getMappingParams() shouldBe Params("store" to true)
+        doc.plain.getMappingParams() shouldBe Params()
+    }
+
     @Test
     fun fieldWithoutParams() {
         val doc = object : Document() {

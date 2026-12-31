@@ -454,7 +454,7 @@ inline fun <reified V : Enum<V>> FieldSet.Field<Int, Int>.enum(
             type,
             V::class
         ),
-        emptyMap()
+        params
     )
 }
 
@@ -475,7 +475,7 @@ inline fun <reified V : Enum<V>> FieldSet.Field<String, String>.enum(
             type,
             V::class
         ),
-        emptyMap()
+        params
     )
 }
 
