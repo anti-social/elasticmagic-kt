@@ -188,11 +188,17 @@ class ActionsTests : BaseCompilerTest<ActionCompiler>({ features -> CompilerSet(
     }
 
     @Test
-    fun pipeline() {
-        IndexAction(ActionMeta(), doc).pipeline.shouldBeNull()
-        IndexAction(ActionMeta(), doc, pipeline = "test").pipeline shouldBe "test"
-        CreateAction(ActionMeta(), doc).pipeline.shouldBeNull()
-        CreateAction(ActionMeta(), doc, pipeline = "test").pipeline shouldBe "test"
+    fun pipeline() = testWithCompiler {
+        shouldCompile(
+            IndexAction(ActionMeta(id = "1"), doc, pipeline = "test"),
+            header = mapOf("index" to mapOf("_id" to "1", "pipeline" to "test")),
+            source = docSource,
+        )
+        shouldCompile(
+            CreateAction(ActionMeta(id = "1"), doc, pipeline = "test"),
+            header = mapOf("create" to mapOf("_id" to "1", "pipeline" to "test")),
+            source = docSource,
+        )
     }
 
     @Test
@@ -249,10 +255,12 @@ class ActionsTests : BaseCompilerTest<ActionCompiler>({ features -> CompilerSet(
     }
 
     @Test
-    fun update_retryOnConflict() {
-        val source = UpdateSource.WithDoc(doc)
-        UpdateAction(IdActionMeta("1"), source).retryOnConflict.shouldBeNull()
-        UpdateAction(IdActionMeta("1"), source, retryOnConflict = 3).retryOnConflict shouldBe 3
+    fun update_retryOnConflict() = testWithCompiler {
+        shouldCompile(
+            UpdateAction(IdActionMeta("1"), UpdateSource.WithDoc(doc), retryOnConflict = 3),
+            header = mapOf("update" to mapOf("_id" to "1", "retry_on_conflict" to 3)),
+            source = mapOf("doc" to docSource),
+        )
     }
 
     @Test
@@ -272,6 +280,18 @@ class ActionsTests : BaseCompilerTest<ActionCompiler>({ features -> CompilerSet(
                 "script" to scriptSource,
                 "upsert" to upsertDocSource,
                 "detect_noop" to false,
+            ),
+        )
+        shouldCompile(
+            UpdateAction(
+                IdActionMeta("1"),
+                UpdateSource.WithScript(script, scriptedUpsert = true, upsert = upsertDoc),
+            ),
+            header = mapOf("update" to mapOf("_id" to "1")),
+            source = mapOf(
+                "script" to scriptSource,
+                "scripted_upsert" to true,
+                "upsert" to upsertDocSource,
             ),
         )
     }

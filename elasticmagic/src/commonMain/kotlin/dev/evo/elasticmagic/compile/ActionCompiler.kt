@@ -56,6 +56,13 @@ class ActionMetaCompiler(
                 }
                 null -> {}
             }
+
+            if (action is IndexAction<*>) {
+                fieldIfNotNull("pipeline", action.pipeline)
+            }
+            if (action is UpdateAction<*>) {
+                fieldIfNotNull("retry_on_conflict", action.retryOnConflict)
+            }
         }
     }
 
@@ -103,6 +110,7 @@ class ActionSourceCompiler(
                         ctx.obj("script") {
                             searchQueryCompiler.visit(this, source.script)
                         }
+                        ctx.fieldIfNotNull("scripted_upsert", source.scriptedUpsert)
                     }
                 }
             }
