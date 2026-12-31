@@ -1,18 +1,53 @@
 package dev.evo.elasticmagic.types
 
+import dev.evo.elasticmagic.BaseTest
+import dev.evo.elasticmagic.Params
+import dev.evo.elasticmagic.doc.BaseDocSource
+import dev.evo.elasticmagic.doc.DynDocSource
+import dev.evo.elasticmagic.serde.Deserializer
 import dev.evo.elasticmagic.serde.Platform
 import dev.evo.elasticmagic.serde.platform
 
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.maps.shouldContainExactly
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import io.kotest.matchers.types.shouldBeSameInstanceAs
 
 import kotlin.test.Test
 
-class FieldTypeTests {
+class FieldTypeTests : BaseTest() {
+    private fun arrayCtx(vararg values: Any?): Deserializer.ArrayCtx {
+        return deserializer.wrapObj(mapOf("values" to values.toList())).array("values")
+    }
+
+    private fun shouldNotDeserialize(type: FieldType<*, *>, value: Any) {
+        shouldThrow<ValueDeserializationException> {
+            type.deserialize(value)
+        }
+    }
+
+    @Test
+    fun serializationError() {
+        shouldThrow<ValueSerializationException> {
+            serErr("test")
+        }.let { ex ->
+            ex.message shouldBe "Cannot serialize [test]"
+            ex.cause.shouldBeNull()
+        }
+
+        val cause = IllegalStateException("cause")
+        shouldThrow<ValueSerializationException> {
+            serErr(null, cause)
+        }.let { ex ->
+            ex.message shouldBe "Cannot serialize [null]"
+            ex.cause shouldBeSameInstanceAs cause
+        }
+    }
+
     @Test
     fun byte() {
         ByteType.name shouldBe "byte"
@@ -102,6 +137,64 @@ class FieldTypeTests {
     }
 
     @Test
+    fun int() {
+        IntType.name shouldBe "integer"
+        IntType.termType shouldBe Int::class
+        IntType.params() shouldBe Params()
+
+        IntType.serialize(1) shouldBe 1
+
+        IntType.deserialize(Int.MAX_VALUE) shouldBe Int.MAX_VALUE
+        IntType.deserialize(Int.MAX_VALUE.toLong()) shouldBe Int.MAX_VALUE
+        IntType.deserialize(Int.MIN_VALUE.toLong()) shouldBe Int.MIN_VALUE
+        IntType.deserialize("-1") shouldBe -1
+        shouldNotDeserialize(IntType, Int.MAX_VALUE.toLong() + 1)
+        shouldNotDeserialize(IntType, Int.MIN_VALUE.toLong() - 1)
+    }
+
+    @Test
+    fun float() {
+        FloatType.deserialize(3L) shouldBe 3.0F
+        FloatType.deserialize(0.5F) shouldBe 0.5F
+        FloatType.deserialize(0.5) shouldBe 0.5F
+    }
+
+    @Test
+    fun double() {
+        DoubleType.deserialize(3L) shouldBe 3.0
+        DoubleType.deserialize(0.5F) shouldBe 0.5
+        DoubleType.deserialize(0.5) shouldBe 0.5
+    }
+
+    @Test
+    fun number_unexpectedType() {
+        val types = listOf(ByteType, ShortType, IntType, LongType, FloatType, DoubleType)
+        for (type in types) {
+            shouldNotDeserialize(type, true)
+            shouldNotDeserialize(type, listOf(1))
+        }
+        // Any number is an integer in Kotlin/JS
+        if (platform != Platform.JS) {
+            for (type in listOf(ByteType, ShortType, IntType, LongType)) {
+                shouldNotDeserialize(type, 1.5)
+            }
+        }
+    }
+
+    @Test
+    fun string() {
+        for (type in listOf(KeywordType, TextType)) {
+            type.termType shouldBe String::class
+            type.serialize("test") shouldBe "test"
+            type.deserialize("test") shouldBe "test"
+            type.deserialize(1) shouldBe "1"
+            type.deserializeTerm(true) shouldBe "true"
+        }
+        KeywordType.name shouldBe "keyword"
+        TextType.name shouldBe "text"
+    }
+
+    @Test
     fun boolean() {
         BooleanType.serialize(false) shouldBe false
         BooleanType.serialize(true) shouldBe true
@@ -126,6 +219,13 @@ class FieldTypeTests {
         BooleanType.deserializeTerm(1) shouldBe true
         BooleanType.deserializeTerm(0.0) shouldBe false
         BooleanType.deserializeTerm(0.01) shouldBe true
+        BooleanType.deserializeTerm(0L) shouldBe false
+        BooleanType.deserializeTerm(1L) shouldBe true
+        BooleanType.deserializeTerm(0.0F) shouldBe false
+        BooleanType.deserializeTerm(0.5F) shouldBe true
+        shouldThrow<ValueDeserializationException> {
+            BooleanType.deserializeTerm("t")
+        }
     }
 
     @Test
@@ -285,6 +385,13 @@ class FieldTypeTests {
         }
     }
 
+    @Test
+    fun range_unexpectedType() {
+        for (type in listOf(IntRangeType, LongRangeType, FloatRangeType, DoubleRangeType)) {
+            shouldNotDeserialize(type, 1)
+        }
+    }
+
     enum class CardStatus(val id: Int) {
         ISSUED(1), ACTIVATED(0), TEMP_BLOCKED(3), BLOCKED(2)
     }
@@ -314,6 +421,162 @@ class FieldTypeTests {
         }
         shouldThrow<ValueDeserializationException> {
             cardStatusType.deserializeTerm("ISSUED")
+        }
+    }
+
+    @Test
+    fun enum_deserializeEnumValue() {
+        val cardStatusType = EnumFieldType(
+            enumValues(), CardStatus::id, IntType, CardStatus::class
+        )
+        cardStatusType.deserialize(CardStatus.BLOCKED) shouldBe CardStatus.BLOCKED
+    }
+
+    @Test
+    fun enum_nullFieldValue() {
+        val cardStatusType = EnumFieldType(
+            enumValues(), EnumValue<CardStatus, Int?> { null }, IntType, CardStatus::class
+        )
+        shouldThrow<IllegalStateException> {
+            cardStatusType.serialize(CardStatus.ISSUED)
+        }
+    }
+
+    @Test
+    fun join() {
+        JoinType.name shouldBe "join"
+        JoinType.termType shouldBe String::class
+
+        JoinType.serialize(Join("question")) shouldBe "question"
+        JoinType.serialize(Join("answer", "1")) shouldBe Params("name" to "answer", "parent" to "1")
+
+        JoinType.deserialize("question") shouldBe Join("question")
+        JoinType.deserialize(mapOf("name" to "question")) shouldBe Join("question")
+        JoinType.deserialize(mapOf("name" to "answer", "parent" to "1")) shouldBe Join("answer", "1")
+        shouldNotDeserialize(JoinType, 1)
+
+        JoinType.serializeTerm("answer") shouldBe "answer"
+        JoinType.deserializeTerm("answer") shouldBe "answer"
+    }
+
+    @Test
+    fun objectType() {
+        ObjectType<DynDocSource>().name shouldBe "object"
+        NestedType<DynDocSource>().name shouldBe "nested"
+
+        for (type in listOf(ObjectType<DynDocSource>(), NestedType())) {
+            val source = type.deserialize(mapOf("id" to 1), ::DynDocSource)
+            source.toSource() shouldContainExactly mapOf("id" to 1)
+            type.serialize(source) shouldContainExactly mapOf("id" to 1)
+
+            shouldThrow<IllegalArgumentException> {
+                type.deserialize(mapOf("id" to 1))
+            }
+            shouldThrow<IllegalArgumentException> {
+                type.deserialize("id", ::DynDocSource)
+            }
+            shouldThrow<IllegalStateException> {
+                type.deserializeTerm(1)
+            }
+        }
+    }
+
+    @Test
+    fun sourceType() {
+        val type = SourceType(ObjectType<BaseDocSource>(), ::DynDocSource)
+        type.name shouldBe "object"
+
+        val source = type.deserialize(mapOf("id" to 1))
+        source.shouldBeInstanceOf<DynDocSource>()
+        type.serialize(source) shouldBe mapOf("id" to 1)
+        shouldThrow<IllegalStateException> {
+            type.deserializeTerm(1)
+        }
+    }
+
+    @Test
+    fun simpleListType() {
+        val type = SimpleListType(IntType)
+        type.name shouldBe "integer"
+        type.termType shouldBe Int::class
+
+        type.serialize(listOf(1, 2)) shouldBe listOf(1, 2)
+        type.serializeTerm(listOf(1, 2)) shouldBe listOf(1, 2)
+
+        type.deserialize(listOf(1, "2")) shouldBe listOf(1, 2)
+        type.deserialize(arrayCtx(1, "2")) shouldBe listOf(1, 2)
+        type.deserialize(1) shouldBe listOf(1)
+        type.deserializeTerm(listOf(1)) shouldBe listOf(1)
+        shouldNotDeserialize(type, listOf(1, null))
+        shouldNotDeserialize(type, arrayCtx(1, null))
+    }
+
+    @Test
+    fun optionalListType() {
+        val type = OptionalListType(IntType)
+        type.name shouldBe "integer"
+        type.termType shouldBe Int::class
+
+        type.serialize(mutableListOf(1, null)) shouldBe listOf(1, null)
+
+        type.deserialize(listOf("1", null)) shouldBe listOf(1, null)
+        type.deserialize(arrayCtx("1", null)) shouldBe listOf(1, null)
+        type.deserialize(1) shouldBe listOf(1)
+
+        shouldThrow<ValueSerializationException> {
+            type.serializeTerm(1)
+        }
+        shouldThrow<IllegalStateException> {
+            type.deserializeTerm(1)
+        }
+    }
+
+    @Test
+    fun requiredListType() {
+        val type = RequiredListType(IntType)
+        type.name shouldBe "integer"
+        type.termType shouldBe Int::class
+
+        type.serialize(mutableListOf(1, 2)) shouldBe listOf(1, 2)
+
+        type.deserialize(listOf("1", 2)) shouldBe listOf(1, 2)
+        type.deserialize(arrayCtx("1", 2)) shouldBe listOf(1, 2)
+        type.deserialize(1) shouldBe listOf(1)
+        shouldNotDeserialize(type, listOf(1, null))
+        shouldNotDeserialize(type, arrayCtx(1, null))
+
+        shouldThrow<ValueSerializationException> {
+            type.serializeTerm(1)
+        }
+        shouldThrow<IllegalStateException> {
+            type.deserializeTerm(1)
+        }
+    }
+
+    @Test
+    fun anyFieldType() {
+        shouldThrow<IllegalStateException> {
+            AnyFieldType.name
+        }
+        AnyFieldType.deserialize("test") shouldBe "test"
+        AnyFieldType.deserializeTerm(1) shouldBe 1
+        shouldThrow<ValueSerializationException> {
+            AnyFieldType.serializeTerm(1)
+        }
+    }
+
+    @Test
+    fun dynDocSourceFieldType() {
+        shouldThrow<IllegalStateException> {
+            DynDocSourceFieldType.name
+        }
+        val source = DynDocSource()
+        DynDocSourceFieldType.deserialize(source) shouldBeSameInstanceAs source
+        shouldThrow<IllegalArgumentException> {
+            DynDocSourceFieldType.deserialize(mapOf("id" to 1))
+        }
+        shouldThrow<IllegalStateException> {
+            DynDocSourceFieldType.deserializeTerm(1)
         }
     }
 }
