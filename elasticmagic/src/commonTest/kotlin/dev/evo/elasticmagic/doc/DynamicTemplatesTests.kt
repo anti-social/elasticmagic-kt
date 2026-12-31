@@ -94,6 +94,16 @@ class DynamicTemplatesTests {
     }
 
     @Test
+    fun mappingTemplate_name() {
+        val doc = object : Document() {
+            val ids by template(name = "all_ids", mapping = long(), match = "*_id")
+        }
+        doc.ids.name shouldBe "all_ids"
+        doc.getTemplate("all_ids") shouldBe doc.ids
+        doc.getTemplate("ids") shouldBe null
+    }
+
+    @Test
     fun mappingTemplate_withoutName() {
         val doc = object : Document() {
             val ids by DynamicTemplates.MappingTemplate(
