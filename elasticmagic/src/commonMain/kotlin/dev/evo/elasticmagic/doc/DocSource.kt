@@ -571,6 +571,10 @@ class DynDocSource private constructor(
     }
 
     private fun stripPrefix(prefix: List<String>) {
+        if (this.prefix == prefix) {
+            // Already bound to the same place, possibly inside another document
+            return
+        }
         for ((ix, fieldName) in prefix.withIndex()) {
             when (val fieldValue = source[fieldName]) {
                 null -> {
