@@ -12,7 +12,7 @@ import dev.evo.elasticmagic.query.FieldOperations
 import dev.evo.elasticmagic.query.QueryExpression
 import dev.evo.elasticmagic.query.Script
 import dev.evo.elasticmagic.serde.Deserializer
-import dev.evo.elasticmagic.types.deErr
+import dev.evo.elasticmagic.types.ValueDeserializationException
 import dev.evo.elasticmagic.types.FloatType
 import dev.evo.elasticmagic.types.IntType
 import dev.evo.elasticmagic.types.SimpleListType
@@ -512,7 +512,7 @@ object AttrRangeFacetType : SimpleFieldType<AttrRangeFacet>() {
 
     override fun deserialize(v: Any, valueFactory: (() -> AttrRangeFacet)?): AttrRangeFacet {
         if (v !is Deserializer.ObjectCtx) {
-            deErr(v, "Object")
+            throw ValueDeserializationException(v, "Object")
         }
         return AttrRangeFacet(
             attrId = v.int("attr_id"),

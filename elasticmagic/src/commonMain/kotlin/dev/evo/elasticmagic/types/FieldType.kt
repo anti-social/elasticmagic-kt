@@ -122,16 +122,16 @@ object ByteType : NumberType<Byte>() {
         return when(w) {
             is Long -> {
                 if (w > Byte.MAX_VALUE || w < Byte.MIN_VALUE) {
-                    deErr(v, "Byte")
+                    throw ValueDeserializationException(v, "Byte")
                 }
                 w.toByte()
             }
             is String -> try {
                 w.toByte()
             } catch (ex: NumberFormatException) {
-                deErr(w, "Byte", ex)
+                throw ValueDeserializationException(w, "Byte", ex)
             }
-            else -> deErr(w, "Byte")
+            else -> throw ValueDeserializationException(w, "Byte")
         }
     }
 }
@@ -153,16 +153,16 @@ object ShortType : NumberType<Short>() {
         return when(w) {
             is Long -> {
                 if (w > Short.MAX_VALUE || w < Short.MIN_VALUE) {
-                    deErr(v, "Short")
+                    throw ValueDeserializationException(v, "Short")
                 }
                 w.toShort()
             }
             is String -> try {
                 w.toShort()
             } catch (ex: NumberFormatException) {
-                deErr(w, "Short", ex)
+                throw ValueDeserializationException(w, "Short", ex)
             }
-            else -> deErr(w, "Short")
+            else -> throw ValueDeserializationException(w, "Short")
         }
     }
 }
@@ -178,16 +178,16 @@ object IntType : NumberType<Int>() {
         is Int -> v
         is Long -> {
             if (v > Int.MAX_VALUE || v < Int.MIN_VALUE) {
-                deErr(v, "Int")
+                throw ValueDeserializationException(v, "Int")
             }
             v.toInt()
         }
         is String -> try {
             v.toInt()
         } catch (ex: NumberFormatException) {
-            deErr(v, "Int", ex)
+            throw ValueDeserializationException(v, "Int", ex)
         }
-        else -> deErr(v, "Int")
+        else -> throw ValueDeserializationException(v, "Int")
     }
 }
 
@@ -204,9 +204,9 @@ object LongType : NumberType<Long>() {
         is String -> try {
             v.toLong()
         } catch (ex: NumberFormatException) {
-            deErr(v, "Long", ex)
+            throw ValueDeserializationException(v, "Long", ex)
         }
-        else -> deErr(v, "Long")
+        else -> throw ValueDeserializationException(v, "Long")
     }
 }
 
@@ -225,9 +225,9 @@ object FloatType : NumberType<Float>() {
         is String -> try {
             v.toFloat()
         } catch (ex: NumberFormatException) {
-            deErr(v, "Float", ex)
+            throw ValueDeserializationException(v, "Float", ex)
         }
-        else -> deErr(v, "Float")
+        else -> throw ValueDeserializationException(v, "Float")
     }
 }
 
@@ -246,9 +246,9 @@ object DoubleType : NumberType<Double>() {
         is String -> try {
             v.toDouble()
         } catch (ex: NumberFormatException) {
-            deErr(v, "Double", ex)
+            throw ValueDeserializationException(v, "Double", ex)
         }
-        else -> deErr(v, "Double")
+        else -> throw ValueDeserializationException(v, "Double")
     }
 }
 
@@ -265,7 +265,7 @@ object BooleanType : SimpleFieldType<Boolean>() {
         is Boolean -> v
         "true" -> true
         "false" -> false
-        else -> deErr(v, "Boolean")
+        else -> throw ValueDeserializationException(v, "Boolean")
     }
 
     override fun deserializeTerm(v: Any): Boolean = when (v) {
@@ -276,7 +276,7 @@ object BooleanType : SimpleFieldType<Boolean>() {
         is Long -> v != 0L
         is Float -> v != 0.0F
         is Double -> v != 0.0
-        else -> deErr(v, "Boolean")
+        else -> throw ValueDeserializationException(v, "Boolean")
     }
 }
 
@@ -343,7 +343,8 @@ abstract class BaseDateTimeType<V> : SimpleFieldType<V>() {
 
     @Suppress("MagicNumber")
     protected fun parseDateWithOptionalTime(v: String): DateTime {
-        val datetimeMatch = DATETIME_REGEX.matchEntire(v) ?: deErr(v, termType.simpleName ?: "<unknown>")
+        val datetimeMatch = DATETIME_REGEX.matchEntire(v)
+            ?: throw ValueDeserializationException(v, termType.simpleName ?: "<unknown>")
         val (year, month, day, hour, minute, second, msRaw, tz) = datetimeMatch.destructured
         val ms = when (msRaw.length) {
             0 -> msRaw
@@ -416,7 +417,7 @@ abstract class RangeType<V>(private val type: FieldType<V, V>) : FieldType<Range
             //   https://github.com/elastic/elasticsearch/blob/26c86871fc091900952e88e252c36fbfedf8d5fa/server/src/main/java/org/elasticsearch/index/mapper/BinaryRangeUtil.java#L107
             TODO("Implement deserializing from string")
         }
-        else -> deErr(v, "Map")
+        else -> throw ValueDeserializationException(v, "Map")
     }
 
     override fun serializeTerm(v: V & Any): Any = type.serializeTerm(v)
@@ -492,7 +493,7 @@ class EnumFieldType<V : Enum<V>>(
             return v as V
         }
         return valueToEnumValue[type.deserialize(v)]
-            ?: deErr(v, this::class.simpleName ?: "<unknown>")
+            ?: throw ValueDeserializationException(v, this::class.simpleName ?: "<unknown>")
     }
 }
 
@@ -534,7 +535,7 @@ object JoinType : FieldType<Join, String> {
                 val parent = v["parent"] as String?
                 Join(name, parent)
             }
-            else -> deErr(v, "Join")
+            else -> throw ValueDeserializationException(v, "Join")
         }
     }
 
@@ -635,7 +636,7 @@ abstract class AbstractListType<V>(val type: SimpleFieldType<V>) : SimpleFieldTy
                     if (it != null) {
                         type.deserialize(it)
                     } else {
-                        deErr(null, type.name)
+                        throw ValueDeserializationException(null, type.name)
                     }
                 }
             }
@@ -643,7 +644,7 @@ abstract class AbstractListType<V>(val type: SimpleFieldType<V>) : SimpleFieldTy
                 buildList {
                     v.forEach { w ->
                         if (w == null) {
-                            deErr(null, type.name)
+                            throw ValueDeserializationException(null, type.name)
                         }
                         add(type.deserialize(w))
                     }
@@ -708,7 +709,7 @@ class OptionalListType<V, T>(val type: FieldType<V, T>) : FieldType<MutableList<
         }
     }
 
-    override fun serializeTerm(v: T & Any): Any = serErr(v)
+    override fun serializeTerm(v: T & Any): Any = throw ValueSerializationException(v)
 
     override fun deserializeTerm(v: Any): T & Any {
         throw IllegalStateException("Unimplemented: ${this::class}::deserializeTerm")
@@ -723,7 +724,7 @@ class RequiredListType<V, T>(val type: FieldType<V, T>) : FieldType<MutableList<
     override val name get() = type.name
     override val termType = type.termType
 
-    override fun serializeTerm(v: T & Any): Any = serErr(v)
+    override fun serializeTerm(v: T & Any): Any = throw ValueSerializationException(v)
 
     override fun serialize(v: MutableList<V & Any>): Any {
         return v.map(type::serialize)
@@ -736,7 +737,7 @@ class RequiredListType<V, T>(val type: FieldType<V, T>) : FieldType<MutableList<
                     if (it != null) {
                         type.deserialize(it)
                     } else {
-                        deErr(null, type.name)
+                        throw ValueDeserializationException(null, type.name)
                     }
                 }
                     .toMutableList()
@@ -745,7 +746,7 @@ class RequiredListType<V, T>(val type: FieldType<V, T>) : FieldType<MutableList<
                 buildList {
                     v.forEach { w ->
                         if (w == null) {
-                            deErr(null, type.name)
+                            throw ValueDeserializationException(null, type.name)
                         }
                         add(type.deserialize(w))
                     }
@@ -774,7 +775,7 @@ internal object AnyFieldType : FieldType<Any, Any> {
         return v
     }
 
-    override fun serializeTerm(v: Any): Any = serErr(v)
+    override fun serializeTerm(v: Any): Any = throw ValueSerializationException(v)
 
     override fun deserializeTerm(v: Any): Any = v
 }
