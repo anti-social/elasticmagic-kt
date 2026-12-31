@@ -32,6 +32,8 @@ class MergeDocumentsTests {
         val address by obj(::AddressDoc)
     }
 
+    class StrictUserDoc(field: DocSourceField) : SubDocument(field, dynamic = Dynamic.STRICT)
+
     private fun shouldNotMerge(first: Document, second: Document, message: String) {
         withClue(message) {
             shouldThrow<IllegalArgumentException> {
@@ -63,6 +65,28 @@ class MergeDocumentsTests {
         mergedUser.subDocument.getFieldName() shouldBe "user"
         val mergedAddress = mergedUser.subDocument["address"].shouldNotBeNull() as SubDocumentField<*>
         mergedAddress.subDocument["city"].shouldNotBeNull().getQualifiedFieldName() shouldBe "user.address.city"
+    }
+
+    @Test
+    fun subDocumentOptions() {
+        val doc = object : Document() {
+            val user by obj(::StrictUserDoc)
+        }
+        val mergedUser = mergeDocuments(doc, doc)["user"].shouldNotBeNull() as SubDocumentField<*>
+        mergedUser.subDocument.options shouldBe MappingOptions(dynamic = Dynamic.STRICT)
+    }
+
+    @Test
+    fun differentSubDocumentOptions() {
+        shouldNotMerge(
+            object : Document() {
+                val user by obj(::StrictUserDoc)
+            },
+            object : Document() {
+                val user by obj(::UserDoc)
+            },
+            "'user' sub documents have different mapping options"
+        )
     }
 
     @Test

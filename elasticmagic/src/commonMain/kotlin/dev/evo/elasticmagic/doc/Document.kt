@@ -1465,7 +1465,15 @@ private fun mergeSubDocuments(first: SubDocumentField<*>, second: SubDocumentFie
     val firstSubDocument = first.subDocument
     val secondSubDocument = second.subDocument
 
-    val mergedSubDocument = object : SubDocument(firstSubDocument.getBoundField()) {
+    require(secondSubDocument.options == firstSubDocument.options) {
+        "'${firstSubDocument.getFieldName()}' sub documents have different mapping options: " +
+                "${secondSubDocument.options} != ${firstSubDocument.options}"
+    }
+
+    val mergedSubDocument = object : SubDocument(
+        firstSubDocument.getBoundField(),
+        dynamic = firstSubDocument.options.dynamic,
+    ) {
         init {
             mergeFieldSets(listOf(secondSubDocument, firstSubDocument))
                 .forEach(::addField)
