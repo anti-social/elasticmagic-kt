@@ -1173,7 +1173,7 @@ abstract class DynamicTemplates : RootFieldSet() {
             thisRef: Document, prop: KProperty<*>
         ): ReadOnlyProperty<Document, BoundMappingTemplate<V, T, F>> {
             val mappingTemplate = BoundMappingTemplate(
-                prop.name,
+                name ?: prop.name,
                 mapping,
                 matchOptions,
             )
