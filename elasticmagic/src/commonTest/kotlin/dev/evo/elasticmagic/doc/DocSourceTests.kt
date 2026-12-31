@@ -953,7 +953,8 @@ class DocSourceTests : BaseTest() {
             PairDocSource(1).apply { status = 2 },
             PairDocSource(1).apply { status = 2 },
         )
-        (PairDocSource() == PairDocSource()) shouldBe true
+        // Required field is missing
+        checkEqual(PairDocSource(), PairDocSource())
 
         checkNotEqual(PairDocSource(1), PairDocSource(2))
         checkNotEqual(PairDocSource(1), PairDocSource())
