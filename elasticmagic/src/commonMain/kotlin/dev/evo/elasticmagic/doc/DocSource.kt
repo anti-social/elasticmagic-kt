@@ -478,10 +478,7 @@ class DynDocSource private constructor(
     override fun hashCode(): Int {
         var h = this::class.hashCode()
         h = 37 * h + prefix.hashCode()
-        for ((name, value) in source) {
-            h = 37 * h + name.hashCode()
-            h = 37 * h + value.hashCode()
-        }
+        h = 37 * h + source.hashCode()
         return h
     }
 
