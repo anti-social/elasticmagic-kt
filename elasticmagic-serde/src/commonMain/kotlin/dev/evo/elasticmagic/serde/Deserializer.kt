@@ -3,12 +3,6 @@ package dev.evo.elasticmagic.serde
 class DeserializationException(message: String, cause: Exception? = null) : Exception(message, cause)
 
 interface Deserializer {
-    companion object {
-        fun err(message: String): Nothing {
-            throw DeserializationException(message)
-        }
-    }
-
     interface ObjectCtx {
         fun iterator(): ObjectIterator
         fun anyOrNull(name: String): Any?
