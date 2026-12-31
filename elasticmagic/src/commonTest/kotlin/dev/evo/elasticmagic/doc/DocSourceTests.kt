@@ -1106,6 +1106,48 @@ class DocSourceTests : BaseTest() {
         }
     }
 
+    @Test
+    fun dynDocSource_listOfSubDocuments() {
+        val order = DynDocSource()
+        val emptyUser = DynDocSource()
+        order[OrderDoc.user.list()] = mutableListOf(
+            DynDocSource {
+                it[OrderDoc.user.id] = 1
+                it[OrderDoc.user.opinion.rating] = 5F
+            },
+            null,
+            emptyUser,
+        )
+        emptyUser[OrderDoc.user.id] = 2
+        order.toSource() shouldContainExactly mapOf(
+            "user" to listOf(
+                mapOf("id" to 1, "opinion" to mapOf("rank" to 5F)),
+                null,
+                mapOf("id" to 2),
+            )
+        )
+        order[OrderDoc.user.list()].shouldNotBeNull()[0].shouldNotBeNull().let { user ->
+            user[OrderDoc.user.id] shouldBe 1
+            user[OrderDoc.user.opinion.rating] shouldBe 5F
+        }
+
+        val otherOrder = DynDocSource()
+        otherOrder[OrderDoc.user.list()] = order[OrderDoc.user.list()]
+        otherOrder shouldBe order
+    }
+
+    @Test
+    fun dynDocSource_listOfRelativeSubDocuments() {
+        val rawUsers = listOf(mapOf("id" to 1), mapOf("id" to 2))
+        val order = DynDocSource()
+
+        order["user"] = rawUsers.map(::DynDocSource)
+        order.toSource() shouldContainExactly mapOf("user" to rawUsers)
+
+        order[OrderDoc.user.list()] = rawUsers.map(::DynDocSource).toMutableList()
+        order.toSource() shouldContainExactly mapOf("user" to rawUsers)
+    }
+
     object ProductDoc : Document() {
         class NameFields(field: BoundField<String, String>) : SubFields<String>(field) {
             val sort by keyword()

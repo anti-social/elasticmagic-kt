@@ -523,8 +523,15 @@ class DynDocSource private constructor(
         }
 
         val serializedValue = if (value != null) serialize(value) else null
-        if (serializedValue is DynDocSource) {
-            serializedValue.stripPrefix(prefix + path)
+        when (serializedValue) {
+            is DynDocSource -> serializedValue.stripPrefix(prefix + path)
+            is List<*> -> {
+                for (item in serializedValue) {
+                    if (item is DynDocSource && !item.isRelativeTo(prefix + path)) {
+                        item.stripPrefix(prefix + path)
+                    }
+                }
+            }
         }
         curSource[path.last()] = serializedValue
     }
@@ -568,6 +575,13 @@ class DynDocSource private constructor(
             "Field name ${path.joinToString(".")} does not start with " +
                     "sub document prefix: ${prefix.joinToString(".")}"
         )
+    }
+
+    /**
+     * Checks if the document was filled without the [prefix], for example: `DynDocSource(mapOf("id" to 1))`.
+     */
+    private fun isRelativeTo(prefix: List<String>): Boolean {
+        return this.prefix.isEmpty() && source.isNotEmpty() && prefix.first() !in source
     }
 
     private fun stripPrefix(prefix: List<String>) {
