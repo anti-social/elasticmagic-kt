@@ -519,7 +519,12 @@ class DynDocSource private constructor(
             is DynDocSource -> serializedValue.stripPrefix(prefix + path)
             is List<*> -> {
                 for (item in serializedValue) {
-                    if (item is DynDocSource && !item.isRelativeTo(prefix + path)) {
+                    if (item !is DynDocSource) {
+                        continue
+                    }
+                    if (item.isRelativeTo(prefix + path)) {
+                        item.bindTo(prefix + path)
+                    } else {
                         item.stripPrefix(prefix + path)
                     }
                 }
@@ -574,6 +579,23 @@ class DynDocSource private constructor(
      */
     private fun isRelativeTo(prefix: List<String>): Boolean {
         return this.prefix.isEmpty() && source.isNotEmpty() && prefix.first() !in source
+    }
+
+    /**
+     * Sets the [prefix] for the document and all its nested documents without changing their fields.
+     */
+    private fun bindTo(prefix: List<String>) {
+        this.prefix = prefix
+        for ((fieldName, fieldValue) in source) {
+            bindValueTo(fieldValue, prefix + fieldName)
+        }
+    }
+
+    private fun bindValueTo(value: Any?, prefix: List<String>) {
+        when (value) {
+            is DynDocSource -> value.bindTo(prefix)
+            is List<*> -> value.forEach { bindValueTo(it, prefix) }
+        }
     }
 
     private fun stripPrefix(prefix: List<String>) {

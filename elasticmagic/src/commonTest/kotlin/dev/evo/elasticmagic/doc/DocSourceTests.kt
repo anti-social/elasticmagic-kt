@@ -1145,14 +1145,30 @@ class DocSourceTests : BaseTest() {
 
     @Test
     fun dynDocSource_listOfRelativeSubDocuments() {
-        val rawUsers = listOf(mapOf("id" to 1), mapOf("id" to 2))
-        val order = DynDocSource()
+        val rawUsers = listOf(
+            mapOf("id" to 1, "opinion" to mapOf("rank" to 5)),
+            mapOf("id" to 2, "opinion" to listOf(mapOf("rank" to 6), null)),
+        )
 
+        fun checkUsers(order: DynDocSource) {
+            order.toSource() shouldContainExactly mapOf("user" to rawUsers)
+            order shouldBe DynDocSource(mapOf("user" to rawUsers))
+
+            val (user1, user2) = order[OrderDoc.user.list()].shouldNotBeNull()
+            user1.shouldNotBeNull()[OrderDoc.user.id] shouldBe 1
+            user1[OrderDoc.user.opinion.rating] shouldBe 5F
+            user1[OrderDoc.user.opinion].shouldNotBeNull()[OrderDoc.user.opinion.rating] shouldBe 5F
+            user2.shouldNotBeNull()[OrderDoc.user.id] shouldBe 2
+            user2[OrderDoc.user.opinion.list()].shouldNotBeNull()[0]
+                .shouldNotBeNull()[OrderDoc.user.opinion.rating] shouldBe 6F
+        }
+
+        val order = DynDocSource()
         order["user"] = rawUsers.map(::DynDocSource)
-        order.toSource() shouldContainExactly mapOf("user" to rawUsers)
+        checkUsers(order)
 
         order[OrderDoc.user.list()] = rawUsers.map(::DynDocSource).toMutableList()
-        order.toSource() shouldContainExactly mapOf("user" to rawUsers)
+        checkUsers(order)
     }
 
     object ProductDoc : Document() {
