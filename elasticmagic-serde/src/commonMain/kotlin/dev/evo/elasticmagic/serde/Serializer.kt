@@ -44,12 +44,13 @@ interface Serializer {
         }
         fun field(name: String, value: Any?) {
             when (value) {
+                // Also handles null
                 is Int? -> field(name, value)
-                is Long? -> field(name, value)
-                is Float? -> field(name, value)
-                is Double? -> field(name, value)
-                is Boolean? -> field(name, value)
-                is String? -> field(name, value)
+                is Long -> field(name, value)
+                is Float -> field(name, value)
+                is Double -> field(name, value)
+                is Boolean -> field(name, value)
+                is String -> field(name, value)
                 else -> error("Unsupported value type: ${value::class}")
             }
         }
@@ -113,12 +114,13 @@ interface Serializer {
         }
         fun value(v: Any?) {
             when (v) {
+                // Also handles null
                 is Int? -> value(v)
-                is Long? -> value(v)
-                is Float? -> value(v)
-                is Double? -> value(v)
-                is Boolean? -> value(v)
-                is String? -> value(v)
+                is Long -> value(v)
+                is Float -> value(v)
+                is Double -> value(v)
+                is Boolean -> value(v)
+                is String -> value(v)
                 else -> error("Unsupported value type: ${v::class}")
             }
         }

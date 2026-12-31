@@ -12,23 +12,41 @@ interface Deserializer {
     interface ObjectCtx {
         fun iterator(): ObjectIterator
         fun anyOrNull(name: String): Any?
-        fun any(name: String): Any = anyOrNull(name) ?: err("no such key: [$name]")
+        fun any(name: String): Any {
+            return anyOrNull(name) ?: throw DeserializationException("no such key: [$name]")
+        }
         fun intOrNull(name: String): Int?
-        fun int(name: String): Int = intOrNull(name) ?: err("not an integer: [$name]")
+        fun int(name: String): Int {
+            return intOrNull(name) ?: throw DeserializationException("not an integer: [$name]")
+        }
         fun longOrNull(name: String): Long?
-        fun long(name: String): Long = longOrNull(name) ?: err("not a long: [$name]")
+        fun long(name: String): Long {
+            return longOrNull(name) ?: throw DeserializationException("not a long: [$name]")
+        }
         fun floatOrNull(name: String): Float?
-        fun float(name: String): Float = floatOrNull(name) ?: err("not a float: [$name]")
+        fun float(name: String): Float {
+            return floatOrNull(name) ?: throw DeserializationException("not a float: [$name]")
+        }
         fun doubleOrNull(name: String): Double?
-        fun double(name: String): Double = doubleOrNull(name) ?: err("not a double: [$name]")
+        fun double(name: String): Double {
+            return doubleOrNull(name) ?: throw DeserializationException("not a double: [$name]")
+        }
         fun booleanOrNull(name: String): Boolean?
-        fun boolean(name: String): Boolean = booleanOrNull(name) ?: err("not a boolean: [$name]")
+        fun boolean(name: String): Boolean {
+            return booleanOrNull(name) ?: throw DeserializationException("not a boolean: [$name]")
+        }
         fun stringOrNull(name: String): String?
-        fun string(name: String): String = stringOrNull(name) ?: err("not a string: [$name]")
+        fun string(name: String): String {
+            return stringOrNull(name) ?: throw DeserializationException("not a string: [$name]")
+        }
         fun objOrNull(name: String): ObjectCtx?
-        fun obj(name: String): ObjectCtx = objOrNull(name) ?: err("not an object: [$name]")
+        fun obj(name: String): ObjectCtx {
+            return objOrNull(name) ?: throw DeserializationException("not an object: [$name]")
+        }
         fun arrayOrNull(name: String): ArrayCtx?
-        fun array(name: String): ArrayCtx = arrayOrNull(name) ?: err("not an array: [$name]")
+        fun array(name: String): ArrayCtx {
+            return arrayOrNull(name) ?: throw DeserializationException("not an array: [$name]")
+        }
     }
 
     interface ObjectIterator {
@@ -36,39 +54,39 @@ interface Deserializer {
         fun key(): String
         fun anyOrNull(): Any?
         fun any(): Any {
-            return anyOrNull() ?: err("null is not expected")
+            return anyOrNull() ?: throw DeserializationException("null is not expected")
         }
         fun intOrNull(): Int?
         fun int(): Int {
-            return intOrNull() ?: err("not an integer")
+            return intOrNull() ?: throw DeserializationException("not an integer")
         }
         fun longOrNull(): Long?
         fun long(): Long {
-            return longOrNull() ?: err("not a long")
+            return longOrNull() ?: throw DeserializationException("not a long")
         }
         fun floatOrNull(): Float?
         fun float(): Float {
-            return floatOrNull() ?: err("not a float")
+            return floatOrNull() ?: throw DeserializationException("not a float")
         }
         fun doubleOrNull(): Double?
         fun double(): Double {
-            return doubleOrNull() ?: err("not a double")
+            return doubleOrNull() ?: throw DeserializationException("not a double")
         }
         fun booleanOrNull(): Boolean?
         fun boolean(): Boolean {
-            return booleanOrNull() ?: err("not a boolean")
+            return booleanOrNull() ?: throw DeserializationException("not a boolean")
         }
         fun stringOrNull(): String?
         fun string(): String {
-            return stringOrNull() ?: err("not a string")
+            return stringOrNull() ?: throw DeserializationException("not a string")
         }
         fun objOrNull(): ObjectCtx?
         fun obj(): ObjectCtx {
-            return objOrNull() ?: err("not an object")
+            return objOrNull() ?: throw DeserializationException("not an object")
         }
         fun arrayOrNull(): ArrayCtx?
         fun array(): ArrayCtx {
-            return arrayOrNull() ?: err("not an array")
+            return arrayOrNull() ?: throw DeserializationException("not an array")
         }
     }
 
@@ -79,28 +97,46 @@ interface Deserializer {
     interface ArrayIterator {
         fun hasNext(): Boolean
         fun anyOrNull(): Any?
-        fun any(): Any = anyOrNull() ?: err("missing value")
+        fun any(): Any {
+            return anyOrNull() ?: throw DeserializationException("missing value")
+        }
         fun intOrNull(): Int?
-        fun int(): Int = intOrNull() ?: err("not an integer")
+        fun int(): Int {
+            return intOrNull() ?: throw DeserializationException("not an integer")
+        }
         fun longOrNull(): Long?
-        fun long(): Long = longOrNull() ?: err("not a long")
+        fun long(): Long {
+            return longOrNull() ?: throw DeserializationException("not a long")
+        }
         fun floatOrNull(): Float?
-        fun float(): Float = floatOrNull() ?: err("not a float")
+        fun float(): Float {
+            return floatOrNull() ?: throw DeserializationException("not a float")
+        }
         fun doubleOrNull(): Double?
-        fun double(): Double = doubleOrNull() ?: err("not a double")
+        fun double(): Double {
+            return doubleOrNull() ?: throw DeserializationException("not a double")
+        }
         fun booleanOrNull(): Boolean?
-        fun boolean(): Boolean = booleanOrNull() ?: err("not a boolean")
+        fun boolean(): Boolean {
+            return booleanOrNull() ?: throw DeserializationException("not a boolean")
+        }
         fun stringOrNull(): String?
-        fun string(): String = stringOrNull() ?: err("not a string")
+        fun string(): String {
+            return stringOrNull() ?: throw DeserializationException("not a string")
+        }
         fun objOrNull(): ObjectCtx?
-        fun obj(): ObjectCtx = objOrNull() ?: err("not an object")
+        fun obj(): ObjectCtx {
+            return objOrNull() ?: throw DeserializationException("not an object")
+        }
         fun arrayOrNull(): ArrayCtx?
-        fun array(): ArrayCtx = arrayOrNull() ?: err("not an array")
+        fun array(): ArrayCtx {
+            return arrayOrNull() ?: throw DeserializationException("not an array")
+        }
     }
 
     fun objFromStringOrNull(data: String): ObjectCtx?
     fun objFromString(data: String): ObjectCtx {
-        return objFromStringOrNull(data) ?: err("not an object")
+        return objFromStringOrNull(data) ?: throw DeserializationException("not an object")
     }
 }
 
