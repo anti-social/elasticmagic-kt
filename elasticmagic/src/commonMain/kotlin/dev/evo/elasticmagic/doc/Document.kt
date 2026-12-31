@@ -1139,10 +1139,10 @@ abstract class DynamicTemplates : RootFieldSet() {
         private val pathUnmatchRegex = pathUnmatch?.let { matchPattern.regexMatch(it) }
 
         private fun MatchPattern?.regexMatch(match: String): Regex {
-            return when (this) {
-                MatchPattern.REGEX -> match.toRegex()
-                MatchPattern.SIMPLE -> match.replace("*", ".*").toRegex()
-                else -> match.replace("*", ".*").toRegex()
+            return if (this == MatchPattern.REGEX) {
+                match.toRegex()
+            } else {
+                match.split('*').joinToString(".*", transform = Regex::escape).toRegex()
             }
         }
 
@@ -1154,10 +1154,10 @@ abstract class DynamicTemplates : RootFieldSet() {
             if (unmatchRegex != null && unmatchRegex.matches(fieldName)) {
                 return false
             }
-            if (pathMatchRegex != null && !pathMatchRegex.matches(fieldName)) {
+            if (pathMatchRegex != null && !pathMatchRegex.matches(fieldPath)) {
                 return false
             }
-            if (pathUnmatchRegex != null && pathUnmatchRegex.matches(fieldName)) {
+            if (pathUnmatchRegex != null && pathUnmatchRegex.matches(fieldPath)) {
                 return false
             }
             return true
@@ -1442,11 +1442,8 @@ private fun mergeSubFields(first: SubFieldsField<*>?, second: SubFieldsField<*>?
     val firstSubFields = first?.subFields
     val secondSubFields = second?.subFields
 
-    val templateField = when {
-        firstSubFields != null -> firstSubFields.getBoundField()
-        secondSubFields != null -> secondSubFields.getBoundField()
-        else -> error("Unreachable")
-    }
+    // At least one of the fields has sub fields
+    val templateField = listOfNotNull(firstSubFields, secondSubFields).first().getBoundField()
 
     // It is your responsibility to pass correct values when (de)-serializing
     @Suppress("UNCHECKED_CAST")
@@ -1558,7 +1555,7 @@ private fun checkDynamicMappingsIdentical(
         is DynamicTemplates.DynamicField.Simple -> {
             val dynamicMapping = mapping as DynamicTemplates.DynamicField.Simple
             require(dynamicMapping.mappingKind == expected.mappingKind) {
-                "$title have different mapping king: " + "" +
+                "$title have different mapping kind: " +
                         "${dynamicMapping.mappingKind} != ${expected.mappingKind}"
             }
             checkFieldTypesIdentical(title, dynamicMapping.fieldType, expected.fieldType)
@@ -1570,7 +1567,7 @@ private fun checkDynamicMappingsIdentical(
         is DynamicTemplates.DynamicField.FromField -> {
             val field = mapping as DynamicTemplates.DynamicField.FromField
             require(field.mappingKind == expected.mappingKind) {
-                "$title have different mapping king: " + "" +
+                "$title have different mapping kind: " +
                         "${field.mappingKind} != ${expected.mappingKind}"
             }
             checkFieldsIdentical(title, field.field, expected.field)

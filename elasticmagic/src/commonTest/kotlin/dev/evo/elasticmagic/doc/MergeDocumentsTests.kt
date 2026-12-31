@@ -143,7 +143,7 @@ class MergeDocumentsTests {
             object : Document() {
                 val tmpl by template(runtime = Runtime())
             },
-            "RUNTIME != MAPPING"
+            "'tmpl' templates have different mapping kind: RUNTIME != MAPPING"
         )
         shouldNotMerge(
             doc,
@@ -164,7 +164,7 @@ class MergeDocumentsTests {
             object : Document() {
                 val tmpl by template(runtime = Runtime(keyword()))
             },
-            "RUNTIME != MAPPING"
+            "'tmpl' templates have different mapping kind: RUNTIME != MAPPING"
         )
         shouldNotMerge(
             doc,
